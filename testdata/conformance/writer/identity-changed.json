@@ -166,7 +166,7 @@
         "committed": true,
         "consistent": true,
         "truncated": false,
-        "redactions": 1,
+        "redactions": 2,
         "unreliableMessages": false
       },
       {
@@ -324,6 +324,19 @@
           "endpointsCaptured": false
         }
       }
-    ]
+    ],
+    "check": {
+      "incomplete": [],
+      "installs": [
+        {
+          "state": "unknown",
+          "counts": {
+            "error": 0,
+            "warning": 0,
+            "info": 0
+          }
+        }
+      ]
+    }
   }
 }

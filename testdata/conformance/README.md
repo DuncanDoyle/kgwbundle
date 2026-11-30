@@ -4,12 +4,13 @@ Bundles that every reader of the format must decode the same way. Each archive h
 
 ## `writer/`
 
-Archives written by the real kgwctl writer, with fake clients: a Kubernetes API server from envtest, and fakes for the Envoy admin port, Pod logs and metrics scrapes. `v0.1.1.tar.gz` comes from the kgwctl `v0.1.1` writer (format 0). Every other archive comes from the current writer (format 1).
+Archives written by the real kgwctl writer, with fake clients: a Kubernetes API server from envtest, and fakes for the Envoy admin port, Pod logs and metrics scrapes. The envtest Gateway API CRDs carry one bundle version and channel, as a real cluster does. `v0.1.1.tar.gz` comes from the kgwctl `v0.1.1` writer (format 0). Every other archive comes from the current writer (format 1).
 
 Each `<name>.json` holds:
 
 - `intent`: what the archive shows.
 - `bundle`: the reader's result. It has the format, the missing inputs (`Missing`), the metadata state, the omission counters and the collectors. It has every record of the manifest, in manifest order, with `UnreliableMessages` for each committed one. A summary lists at most 100 records and counts the rest in `recordsNotListed`. `replicas` has `DumpEvidence` for each proxy replica.
+- `bundle.check`: the recorded check report's `incomplete` inputs and each install's state and finding counts. No fixture is meant to carry a recorded finding, so none can mask a listener finding or a gap. `TestConformanceWriter` fails on any error or warning.
 - `bundle.listeners`: the listener section facts that an Envoy parser must report for the first proxy replica's dump, and what `ListenerEvidence` decides from them. Indexes are positions in the dump's `configs` list. The module does not parse Envoy configuration, so a consumer checks its own parser against these facts.
 
 The listener fixtures have crafted config dumps inside writer-produced bundles: a listener with `error_state`, a rejected listener, an empty, missing or undecodable listeners section, `null` entries, two sections where the last fails, an earlier malformed section before a valid last one, and a malformed entry next to a listener with `error_state`.

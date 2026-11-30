@@ -81,6 +81,40 @@ type bundleSummary struct {
 	Unlisted     []string             `json:"unlisted"`
 	Replicas     []replicaJSON        `json:"replicas"`
 	Listeners    *listenerSummaryJSON `json:"listeners,omitempty"`
+	// Check is the committed check/check.json, as a consumer reads it.
+	Check *checkJSON `json:"check,omitempty"`
+}
+
+// checkJSON is the part of a recorded check report that decides exit codes.
+type checkJSON struct {
+	Incomplete []string `json:"incomplete"`
+	Installs   []struct {
+		State  string `json:"state"`
+		Counts struct {
+			Error   int `json:"error"`
+			Warning int `json:"warning"`
+			Info    int `json:"info"`
+		} `json:"counts"`
+	} `json:"installs"`
+}
+
+// recordedCheck decodes the committed check report, or returns nil.
+func recordedCheck(t *testing.T, b *Bundle) *checkJSON {
+	t.Helper()
+	_, data, ok := b.Committed("check/check.json")
+	if !ok {
+		return nil
+	}
+	var env struct {
+		Item checkJSON `json:"item"`
+	}
+	if err := DecodeJSON(data, &env, DefaultJSONLimits); err != nil {
+		t.Fatalf("check/check.json: %v", err)
+	}
+	if env.Item.Incomplete == nil {
+		env.Item.Incomplete = []string{}
+	}
+	return &env.Item
 }
 
 type metaJSON struct {
@@ -209,6 +243,17 @@ func TestConformanceWriter(t *testing.T) {
 			}
 			b := mustRead(t, data)
 			got := summary{Intent: f.intent, Bundle: summarize(b, f)}
+			got.Bundle.Check = recordedCheck(t, b)
+			// No fixture means to carry a recorded finding, so none masks a gap.
+			if c := got.Bundle.Check; c == nil {
+				t.Error("no committed check report")
+			} else {
+				for _, in := range c.Installs {
+					if in.Counts.Error+in.Counts.Warning > 0 {
+						t.Errorf("recorded findings: %+v", in.Counts)
+					}
+				}
+			}
 			checkSummary(t, filepath.Join(writerDir, f.name+".json"), got)
 		})
 	}

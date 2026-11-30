@@ -330,6 +330,19 @@
       "decoded": true,
       "skipped": 0,
       "complete": true
+    },
+    "check": {
+      "incomplete": [],
+      "installs": [
+        {
+          "state": "unknown",
+          "counts": {
+            "error": 0,
+            "warning": 0,
+            "info": 0
+          }
+        }
+      ]
     }
   }
 }
