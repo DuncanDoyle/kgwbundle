@@ -43,6 +43,8 @@ type Bundle struct {
 	// badRedacted are the paths whose redactions.json entry is malformed
 	// or listed twice.
 	badRedacted map[string]bool
+	// replicas indexes the inventory for the evidence rule's join.
+	replicas map[replicaKey]bool
 }
 
 // newBundle decodes the metadata of a and reconciles its manifest items with
@@ -57,6 +59,10 @@ func newBundle(a archive) (*Bundle, error) {
 		root: a.root, manifest: m, metaData: a.meta, payload: a.payload,
 		meta:    map[string]MetaState{ManifestFile: ms},
 		records: map[string][]Record{}, committed: map[string]int{},
+		replicas: make(map[replicaKey]bool, len(m.Replicas)),
+	}
+	for _, r := range m.Replicas {
+		b.replicas[replicaKey{r.Namespace, r.Pod, r.UID}] = true
 	}
 	rd, ok := a.meta[RedactionsFile]
 	b.meta[RedactionsFile], b.redacted, b.badRedacted = redactionsState(rd, ok)

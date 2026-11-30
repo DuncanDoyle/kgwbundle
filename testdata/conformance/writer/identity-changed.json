@@ -175,7 +175,7 @@
         "committed": true,
         "consistent": true,
         "truncated": false,
-        "redactions": 1,
+        "redactions": 2,
         "unreliableMessages": false,
         "evidence": "usable"
       },

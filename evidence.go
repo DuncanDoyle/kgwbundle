@@ -44,8 +44,15 @@ const (
 	// same Pod after the capture: it changed, is gone or could not be re-read.
 	ReasonIdentityNotVerified Reason = "identity not verified"
 	// ReasonUndecodable means the member failed the shared bounded decode of
-	// its content type (DecodeEvidence).
+	// its content type (DecodeEvidence), or a config dump failed the shared
+	// structural pre-check (DumpEvidence).
 	ReasonUndecodable Reason = "payload did not decode within the limits"
+	// ReasonContentType means the item's recorded content type is not the
+	// one the caller of DecodeEvidence expects.
+	ReasonContentType Reason = "unexpected content type"
+	// ReasonNoDecoder means DecodeEvidence has no shared decoder for the
+	// content type, so it cannot vouch for the member's structure.
+	ReasonNoDecoder Reason = "no shared decoder for the content type"
 )
 
 // Reasons of ListenerEvidence. Each makes the replica's listener evidence
@@ -100,7 +107,7 @@ func ItemEvidence(b *Bundle, path string) (Evidence, Reason) {
 		return ev, reason
 	}
 	if src := ev.Record.Source; src.Pod != "" {
-		if src.UID == "" || !inventoried(b.manifest.Replicas, Replica{Namespace: src.Namespace, Pod: src.Pod, UID: src.UID}) {
+		if src.UID == "" || !b.inventoried(Replica{Namespace: src.Namespace, Pod: src.Pod, UID: src.UID}) {
 			return ev, ReasonSourceNotInventoried
 		}
 		if src.Identity != identityVerified {
@@ -136,19 +143,29 @@ func committedEvidence(b *Bundle, path string) (Evidence, Reason) {
 }
 
 // DecodeEvidence applies ItemEvidence to path and decodes a usable item's
-// member into v with DecodePayload. A member that fails the decode makes the
-// item unusable with ReasonUndecodable and the error in Evidence.Err; the
-// archive stays readable, and the item is a coverage gap like any other
-// unusable one. An item whose content type DecodePayload does not decode is
-// returned usable with v untouched.
-func DecodeEvidence(b *Bundle, path string, v any) (Evidence, Reason) {
+// member into v with DecodePayload, for a caller that expects contentType.
+// The item is unusable, a coverage gap like any other, with
+// ReasonContentType when its recorded content type is another, with
+// ReasonNoDecoder when DecodePayload has no decoder for it, and with
+// ReasonUndecodable, the error in Evidence.Err, when its member fails the
+// decode. The archive stays readable in each case.
+func DecodeEvidence(b *Bundle, path, contentType string, v any) (Evidence, Reason) {
 	ev, reason := ItemEvidence(b, path)
 	if reason != "" {
 		return ev, reason
 	}
-	if _, err := DecodePayload(ev.Record.ContentType, ev.Data, v); err != nil {
+	if ev.Record.ContentType != contentType {
+		ev.Data, ev.Usable = nil, false
+		return ev, ReasonContentType
+	}
+	decoded, err := DecodePayload(contentType, ev.Data, v)
+	switch {
+	case err != nil:
 		ev.Data, ev.Usable, ev.Err = nil, false, err
 		return ev, ReasonUndecodable
+	case !decoded:
+		ev.Data, ev.Usable = nil, false
+		return ev, ReasonNoDecoder
 	}
 	return ev, ""
 }
@@ -172,13 +189,15 @@ func ConfigDumpPath(namespace, pod string) string {
 // requires its source to be that replica. It returns the dump and an empty
 // Reason when the dump is usable, else why not.
 //
-// The module does not decode a config dump: a usable dump's bytes, at most
-// MaxPayloadSize, go to the consumer's Envoy parser as they are. A dump that
-// parser cannot read shows in its ListenerSections, so ListenerEvidence
-// makes it a gap, never an archive rejection.
+// The module does not decode a config dump. A dump that fails the shared
+// structural pre-check, ScanJSON with DefaultDumpLimits, is unusable with
+// ReasonUndecodable and the error in Err. A usable dump's bytes go to the
+// consumer's Envoy parser as they are; a dump that parser cannot read shows
+// in its ListenerSections, so ListenerEvidence makes it a gap, never an
+// archive rejection.
 func DumpEvidence(b *Bundle, replica Replica) (Dump, Reason) {
 	path := ConfigDumpPath(replica.Namespace, replica.Pod)
-	if !inventoried(b.manifest.Replicas, replica) {
+	if !b.inventoried(replica) {
 		return Dump{Evidence: Evidence{Path: path}}, ReasonNotInventoried
 	}
 	ev, reason := ItemEvidence(b, path)
@@ -190,18 +209,21 @@ func DumpEvidence(b *Bundle, replica Replica) (Dump, Reason) {
 		d.Data, d.Usable = nil, false
 		return d, ReasonSourceMismatch
 	}
+	if err := ScanJSON(d.Data, DefaultDumpLimits); err != nil {
+		d.Data, d.Usable, d.Err = nil, false, err
+		return d, ReasonUndecodable
+	}
 	d.EndpointsCaptured = ev.Record.Source.Operation == OpConfigDumpEDS && !noEndpoints(b.manifest)
 	return d, ""
 }
 
-// inventoried reports whether inv has r by namespace, Pod and UID.
-func inventoried(inv []Replica, r Replica) bool {
-	for _, x := range inv {
-		if x.Namespace == r.Namespace && x.Pod == r.Pod && x.UID == r.UID {
-			return true
-		}
-	}
-	return false
+// replicaKey is the namespace, Pod and UID join of the evidence rule.
+type replicaKey struct{ namespace, pod, uid string }
+
+// inventoried reports whether the manifest's inventory has r by namespace,
+// Pod and UID.
+func (b *Bundle) inventoried(r Replica) bool {
+	return b.replicas[replicaKey{r.Namespace, r.Pod, r.UID}]
 }
 
 // noEndpoints reports whether the manifest records --no-endpoints as set. A

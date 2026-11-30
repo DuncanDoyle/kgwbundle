@@ -31,6 +31,7 @@ func TestDumpEvidence(t *testing.T) {
 		inventory []Replica // nil means {rep}
 		replica   *Replica  // nil means rep
 		want      Reason
+		rule      error // the pre-check rule Err wraps
 		endpoints bool
 	}{
 		{name: "usable", items: []Item{ok}, member: dump, want: "", endpoints: true},
@@ -55,6 +56,10 @@ func TestDumpEvidence(t *testing.T) {
 		{name: "identity empty", items: []Item{with(func(it *Item) { it.Source.Identity = "" })}, member: dump, want: ReasonIdentityNotVerified},
 		{name: "replica not inventoried", items: []Item{ok}, member: dump, replica: &other, want: ReasonNotInventoried},
 		{name: "empty inventory", items: []Item{ok}, member: dump, inventory: []Replica{}, want: ReasonNotInventoried},
+		{name: "dump at the depth limit", items: []Item{with(func(it *Item) { it.Size = int64(len(nested(DefaultDumpLimits.MaxDepth))) })},
+			member: nested(DefaultDumpLimits.MaxDepth), endpoints: true},
+		{name: "dump past the depth limit", items: []Item{with(func(it *Item) { it.Size = int64(len(nested(DefaultDumpLimits.MaxDepth + 1))) })},
+			member: nested(DefaultDumpLimits.MaxDepth + 1), want: ReasonUndecodable, rule: ErrDepth},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -76,14 +81,23 @@ func TestDumpEvidence(t *testing.T) {
 			if d.Path != path || d.Usable != (tc.want == "") || d.EndpointsCaptured != tc.endpoints {
 				t.Errorf("dump %+v, want usable %v and endpoints %v", d, tc.want == "", tc.endpoints)
 			}
-			if d.Usable && (string(d.Data) != string(dump) || !d.Record.Committed) {
+			if d.Usable && (string(d.Data) != string(tc.member) || !d.Record.Committed) {
 				t.Errorf("usable dump: data %q, record %+v", d.Data, d.Record)
 			}
 			if !d.Usable && d.Data != nil {
 				t.Errorf("unusable dump has data %q", d.Data)
 			}
+			if (tc.rule == nil) != (d.Err == nil) || tc.rule != nil && !errors.Is(d.Err, tc.rule) {
+				t.Errorf("err %v, want %v", d.Err, tc.rule)
+			}
 		})
 	}
+}
+
+// nested is a config dump whose configs list holds arrays nested to depth
+// in all.
+func nested(depth int) []byte {
+	return []byte(`{"configs":` + strings.Repeat("[", depth-1) + strings.Repeat("]", depth-1) + `}`)
 }
 
 // TestItemEvidence applies the evidence rule to items with and without a Pod
@@ -160,18 +174,24 @@ func TestDecodeEvidence(t *testing.T) {
 	bomb.WriteString("]\n")
 	deep := strings.Repeat("[", 200) + strings.Repeat("]", 200)
 	cases := []struct {
-		name, ctype, body string
-		want              Reason
-		rule              error
-		decoded           bool
+		name, ctype, expect, body string
+		want                      Reason
+		rule                      error
+		decoded                   bool
 	}{
-		{"object", ContentObject, "kind: HTTPRoute\n", "", nil, true},
-		{"YAML aliases", ContentObject, bomb.String(), ReasonUndecodable, ErrAliases, false},
-		{"YAML not valid", ContentObject, "a: [\n", ReasonUndecodable, nil, false},
-		{"json", ContentJSON, `{"kind":"x"}`, "", nil, true},
-		{"deep JSON", ContentJSON, deep, ReasonUndecodable, ErrDepth, false},
-		{"config dump is not decoded", ContentConfigDump, deep, "", nil, false},
-		{"text is not decoded", ContentText, "a: [\n", "", nil, false},
+		{"object", ContentObject, ContentObject, "kind: HTTPRoute\n", "", nil, true},
+		{"YAML aliases", ContentObject, ContentObject, bomb.String(), ReasonUndecodable, ErrAliases, false},
+		{"YAML one alias", ContentObject, ContentObject, "a: &a x\nb: *a\n", ReasonUndecodable, ErrAliases, false},
+		{"YAML anchor", ContentObject, ContentObject, "a: &a x\n", ReasonUndecodable, ErrAliases, false},
+		{"YAML aliased binary", ContentObject, ContentObject, "a: &a !!binary aGVsbG8=\nb: [*a, *a]\n", ReasonUndecodable, ErrAliases, false},
+		{"YAML not valid", ContentObject, ContentObject, "a: [\n", ReasonUndecodable, nil, false},
+		{"json", ContentJSON, ContentJSON, `{"kind":"x"}`, "", nil, true},
+		{"deep JSON", ContentJSON, ContentJSON, deep, ReasonUndecodable, ErrDepth, false},
+		{"JSON recorded, object expected", ContentJSON, ContentObject, `{"kind":"x"}`, ReasonContentType, nil, false},
+		{"object recorded, JSON expected", ContentObject, ContentJSON, "kind: x\n", ReasonContentType, nil, false},
+		{"unknown content type recorded", "yaml", ContentObject, "kind: x\n", ReasonContentType, nil, false},
+		{"config dump has no shared decoder", ContentConfigDump, ContentConfigDump, deep, ReasonNoDecoder, nil, false},
+		{"text has no shared decoder", ContentText, ContentText, "a: [\n", ReasonNoDecoder, nil, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -179,11 +199,11 @@ func TestDecodeEvidence(t *testing.T) {
 			m := Manifest{FormatVersion: 1, Items: []Item{{Path: path, Size: int64(len(tc.body)), ContentType: tc.ctype, Status: ItemOK}}}
 			b := mustRead(t, tgz(t, append(metadata(t, m), file(path, []byte(tc.body)))...))
 			var v any
-			ev, reason := DecodeEvidence(b, path, &v)
+			ev, reason := DecodeEvidence(b, path, tc.expect, &v)
 			if reason != tc.want || ev.Usable != (tc.want == "") {
 				t.Fatalf("DecodeEvidence = %+v, %q; want %q", ev, reason, tc.want)
 			}
-			if tc.want != "" && (ev.Err == nil || ev.Data != nil) {
+			if tc.want != "" && (ev.Err == nil) != (tc.want != ReasonUndecodable) || tc.want != "" && ev.Data != nil {
 				t.Errorf("unusable item: err %v, data %q", ev.Err, ev.Data)
 			}
 			if tc.rule != nil && !errors.Is(ev.Err, tc.rule) {
@@ -196,7 +216,7 @@ func TestDecodeEvidence(t *testing.T) {
 	}
 	// Not committed: the rule's reason, no decode error.
 	b := mustRead(t, tgz(t, metadata(t, Manifest{FormatVersion: 1})...))
-	if ev, reason := DecodeEvidence(b, "x/item", new(any)); reason != ReasonNoRecord || ev.Err != nil {
+	if ev, reason := DecodeEvidence(b, "x/item", ContentObject, new(any)); reason != ReasonNoRecord || ev.Err != nil {
 		t.Errorf("no record: %+v, %q", ev, reason)
 	}
 }

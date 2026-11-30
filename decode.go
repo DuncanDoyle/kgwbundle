@@ -15,10 +15,11 @@ type DecodeLimits struct {
 	MaxDepth int
 	// MaxNodes caps the nodes of a document: JSON objects, arrays, keys and
 	// values, or YAML nodes. Both helpers check it before they allocate, so
-	// it bounds memory: decoding into an any costs roughly 75 bytes per JSON
-	// node and 300 to 400 bytes per YAML node.
+	// it bounds memory: the measured peak heap of a decode into an any is up
+	// to about 135 bytes per JSON node and 280 bytes per YAML node (README).
 	MaxNodes int64
-	// MaxAliases caps the alias nodes of a YAML document. JSON ignores it.
+	// MaxAliases caps the alias nodes of a YAML document; zero refuses
+	// anchors too. JSON ignores it.
 	MaxAliases int
 	// MaxMappingKeys caps the keys of one YAML mapping, since the YAML
 	// decoder compares every pair of keys. Zero means the default, 1024.
@@ -33,12 +34,17 @@ const defaultMappingKeys = 1024
 
 var (
 	// DefaultJSONLimits are the payload limits of JSON items (content type
-	// "json"), up to MaxPayloadSize. Config dumps are not decoded with them:
-	// see DumpEvidence.
-	DefaultJSONLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 8 << 20, MaxBytes: MaxPayloadSize}
+	// "json"), up to MaxPayloadSize. The node budget keeps the peak heap of
+	// one decode into an any under 256Mi (README). Config dumps are not
+	// decoded with them: see DumpEvidence.
+	DefaultJSONLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 1536 << 10, MaxBytes: MaxPayloadSize}
 	// DefaultYAMLLimits are the payload limits of YAML objects (content type
-	// "object"), which the writer caps at 16Mi.
-	DefaultYAMLLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 2 << 20, MaxAliases: 100, MaxMappingKeys: defaultMappingKeys, MaxBytes: 16 << 20}
+	// "object"), which the writer caps at 16Mi and checks with CheckYAML
+	// before it commits one. Kubernetes objects need no anchors or aliases.
+	DefaultYAMLLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 2 << 20, MaxMappingKeys: defaultMappingKeys, MaxBytes: 16 << 20}
+	// DefaultDumpLimits are the structural limits DumpEvidence checks on a
+	// config dump before any parser sees it.
+	DefaultDumpLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 8 << 20, MaxBytes: MaxPayloadSize}
 )
 
 // ErrMappingWidth means a YAML mapping has more keys than its limit.
@@ -100,6 +106,16 @@ func DecodeJSON(data []byte, v any, l DecodeLimits) error {
 		return err
 	}
 	return json.Unmarshal(data, v)
+}
+
+// ScanJSON checks the size, depth and node count of data against l without
+// decoding it or allocating, as DecodeJSON does before it decodes. It does
+// not check the syntax.
+func ScanJSON(data []byte, l DecodeLimits) error {
+	if err := checkBytes(data, l); err != nil {
+		return err
+	}
+	return scanJSON(data, l)
 }
 
 // scanJSON checks the depth and node count of data without allocating: it
@@ -213,30 +229,45 @@ func yamlEstimate(data []byte) int64 {
 // stays bounded by MaxNodes. A UTF-16 document is refused, and a mapping
 // with a duplicate key fails before the decoder compares its keys in pairs.
 func DecodeYAML(data []byte, v any, l DecodeLimits) error {
+	root, err := parseYAML(data, l)
+	if err != nil || root.Kind == 0 {
+		return err // or an empty document
+	}
+	return root.Decode(v)
+}
+
+// CheckYAML reports whether DecodeYAML would accept data under l, without
+// decoding it: the same size, estimate, parse and structure checks. A
+// writer calls it with DefaultYAMLLimits before it commits an object, so it
+// never writes one that readers refuse.
+func CheckYAML(data []byte, l DecodeLimits) error {
+	_, err := parseYAML(data, l)
+	return err
+}
+
+// parseYAML applies the checks of DecodeYAML and returns the parse tree.
+func parseYAML(data []byte, l DecodeLimits) (*yaml.Node, error) {
 	if err := checkBytes(data, l); err != nil {
-		return err
+		return nil, err
 	}
 	if utf16BOM(data) {
-		return errors.New("yaml: UTF-16 input is not supported")
+		return nil, errors.New("yaml: UTF-16 input is not supported")
 	}
 	if n := yamlEstimate(data); n > l.MaxNodes {
-		return ruleError(ErrTooManyNodes, "about %d YAML nodes, more than %d", n, l.MaxNodes)
+		return nil, ruleError(ErrTooManyNodes, "about %d YAML nodes, more than %d", n, l.MaxNodes)
 	}
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil {
-		return err
+		return nil, err
 	}
 	if l.MaxMappingKeys <= 0 {
 		l.MaxMappingKeys = defaultMappingKeys
 	}
 	w := yamlWalk{l: l, done: map[*yaml.Node]yamlSize{}, open: map[*yaml.Node]bool{}}
 	if _, err := w.visit(&root, 0); err != nil {
-		return err
+		return nil, err
 	}
-	if root.Kind == 0 {
-		return nil // empty document
-	}
-	return root.Decode(v)
+	return &root, nil
 }
 
 // yamlSize is a subtree's expanded node count and its mapping and sequence height.
@@ -254,6 +285,9 @@ type yamlWalk struct {
 
 // visit measures n below outer enclosing mappings and sequences.
 func (w *yamlWalk) visit(n *yaml.Node, outer int) (yamlSize, error) {
+	if n.Anchor != "" && w.l.MaxAliases <= 0 {
+		return yamlSize{}, ruleError(ErrAliases, "anchor %q where no aliases are allowed", n.Anchor)
+	}
 	if n.Kind == yaml.AliasNode {
 		if w.aliases++; w.aliases > w.l.MaxAliases {
 			return yamlSize{}, ruleError(ErrAliases, "more than %d", w.l.MaxAliases)

@@ -93,17 +93,22 @@ func TestDecodeYAML(t *testing.T) {
 		Items []string `yaml:"items"`
 	}
 	in := "kind: Pod\nbase: &b [x, y]\nitems: *b\n"
-	if err := DecodeYAML([]byte(in), &v, DefaultYAMLLimits); err != nil || v.Kind != "Pod" || len(v.Items) != 2 {
+	if err := DecodeYAML([]byte(in), &v, DecodeLimits{MaxDepth: 8, MaxNodes: 100, MaxAliases: 1}); err != nil || v.Kind != "Pod" || len(v.Items) != 2 {
 		t.Fatalf("DecodeYAML: %v %+v", err, v)
 	}
 	var x any
+	// Kubernetes objects need no anchors or aliases, so the default refuses both.
+	wantErr(t, DecodeYAML([]byte(in), &x, DefaultYAMLLimits), ErrAliases)
+	wantErr(t, DecodeYAML([]byte("kind: Pod\nbase: &b [x, y]\n"), &x, DefaultYAMLLimits), ErrAliases)
+	wantErr(t, CheckYAML([]byte("a: &a !!binary aGVsbG8=\nb: [*a, *a]\n"), DefaultYAMLLimits), ErrAliases)
 	// The classic alias bomb: nine levels of nine aliases, 9^9 nodes expanded.
 	var bomb strings.Builder
 	bomb.WriteString("a0: &a0 [x]\n")
 	for i := 1; i <= 9; i++ {
 		fmt.Fprintf(&bomb, "a%d: &a%d [%s]\n", i, i, strings.TrimSuffix(strings.Repeat(fmt.Sprintf("*a%d,", i-1), 9), ","))
 	}
-	wantErr(t, DecodeYAML([]byte(bomb.String()), &x, DefaultYAMLLimits), ErrTooManyNodes)
+	wantErr(t, DecodeYAML([]byte(bomb.String()), &x, DefaultYAMLLimits), ErrAliases)
+	wantErr(t, DecodeYAML([]byte(bomb.String()), &x, DecodeLimits{MaxDepth: 64, MaxNodes: 2 << 20, MaxAliases: 100}), ErrTooManyNodes)
 	wantErr(t, DecodeYAML([]byte(bomb.String()), &x, DecodeLimits{MaxDepth: 64, MaxNodes: 1 << 30, MaxAliases: 10}), ErrAliases)
 	// An alias that expands below the depth limit at its own place still counts its target's depth.
 	nested := "a: &a [[[[x]]]]\nb: [[[[*a]]]]\n"

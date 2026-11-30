@@ -20,11 +20,14 @@
 //   - YAML objects (content type "object") and JSON items (content type
 //     "json") go through DecodePayload, which applies DecodeYAML with
 //     DefaultYAMLLimits or DecodeJSON with DefaultJSONLimits. DecodeEvidence
-//     applies the evidence rule and this decode in one call.
+//     applies the evidence rule and this decode in one call, for the content
+//     type the caller expects. A writer checks an object with CheckYAML
+//     before it commits it.
 //   - A config dump (content type "config-dump") is not decoded here.
-//     DumpEvidence hands a usable dump's bytes, at most MaxPayloadSize, to
-//     the consumer's Envoy parser as they are. What that parser could not
-//     read shows in ListenerSections, and ListenerEvidence makes it a gap.
+//     DumpEvidence checks its depth and node count with DefaultDumpLimits,
+//     then hands a usable dump's bytes to the consumer's Envoy parser as
+//     they are. What that parser could not read shows in ListenerSections,
+//     and ListenerEvidence makes it a gap.
 //   - Text and Prometheus members are read as text.
 //
 // # Evidence

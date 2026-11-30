@@ -1,5 +1,5 @@
 {
-  "intent": "A YAML object with more aliases than the YAML limit.",
+  "intent": "A YAML object with an anchor and an alias, which Kubernetes objects never need.",
   "items": [
     {
       "path": "resources/gateway.networking.k8s.io/HTTPRoute/default/r.yaml",

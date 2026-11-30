@@ -51,6 +51,7 @@ var writerFixtures = []writerFixture{
 	{"dump-without-route-section", "A config dump with a listeners section and no routes section.", facts},
 	{"dump-with-redactions", "A redacted header in the routes, and a token in a metrics label value.", facts},
 	{"dropped-oversize-dump", "A config dump over the 64Mi cap, dropped by the writer.", nil},
+	{"dump-too-deep", "A committed config dump nested past the dump pre-check depth: unusable, no parser sees it.", nil},
 	{"truncated-ok-log", "A proxy log stream that failed after one line: ok and truncated.", facts},
 	{"proxy-inventory-failed", "The proxy Pod list failed: no proxy replica in the inventory.", nil},
 	{"proxy-list-empty", "A successful, empty proxy Pod list.", nil},
@@ -150,7 +151,8 @@ type recordJSON struct {
 	Identity   string     `json:"identity,omitempty"`
 	// Unreliable is UnreliableMessages for a committed record.
 	Unreliable *bool `json:"unreliableMessages,omitempty"`
-	// Evidence is DecodeEvidence's reason for a committed record, or "usable".
+	// Evidence is the reason for a committed record, or "usable": from
+	// DecodeEvidence for the content types it decodes, else ItemEvidence.
 	Evidence string `json:"evidence,omitempty"`
 }
 
@@ -166,6 +168,8 @@ type dumpJSON struct {
 	Usable            bool   `json:"usable"`
 	Reason            Reason `json:"reason,omitempty"`
 	EndpointsCaptured bool   `json:"endpointsCaptured"`
+	// Error is the pre-check rule a dump failed, if any.
+	Error string `json:"error,omitempty"`
 }
 
 // listenerSummaryJSON is the section facts a parser must report for the
@@ -214,7 +218,10 @@ func summarize(b *Bundle, f writerFixture) *bundleSummary {
 			if r.Committed {
 				u := UnreliableMessages(b, r.Path)
 				rj.Unreliable = &u
-				_, reason := DecodeEvidence(b, r.Path, new(any))
+				_, reason := ItemEvidence(b, r.Path)
+				if r.ContentType == ContentObject || r.ContentType == ContentJSON {
+					_, reason = DecodeEvidence(b, r.Path, r.ContentType, new(any))
+				}
 				rj.Evidence = cmp.Or(string(reason), "usable")
 			}
 			s.Records = append(s.Records, rj)
@@ -225,6 +232,9 @@ func summarize(b *Bundle, f writerFixture) *bundleSummary {
 		if r.Role == "proxy" {
 			d, reason := DumpEvidence(b, r)
 			rj.Dump = &dumpJSON{Usable: d.Usable, Reason: reason, EndpointsCaptured: d.EndpointsCaptured}
+			if d.Err != nil {
+				rj.Dump.Error = ruleOf(d.Err)
+			}
 		}
 		s.Replicas = append(s.Replicas, rj)
 	}
@@ -388,20 +398,12 @@ type payloadCase struct {
 }
 
 func payloadCases() []payloadCase {
-	var aliases strings.Builder
-	aliases.WriteString("kind: HTTPRoute\na: &a [x]\nb: [")
-	for i := range DefaultYAMLLimits.MaxAliases + 1 {
-		if i > 0 {
-			aliases.WriteString(", ")
-		}
-		aliases.WriteString("*a")
-	}
-	aliases.WriteString("]\n")
+	aliases := "kind: HTTPRoute\na: &a [x]\nb: [*a]\n"
 	deep := `{"v":` + strings.Repeat("[", DefaultJSONLimits.MaxDepth) + strings.Repeat("]", DefaultJSONLimits.MaxDepth) + `}`
 	return []payloadCase{
 		{"deep-json", "A JSON item nested past the JSON depth limit.", "cluster/version.json", ContentJSON, []byte(deep)},
-		{"yaml-aliases", "A YAML object with more aliases than the YAML limit.",
-			"resources/gateway.networking.k8s.io/HTTPRoute/default/r.yaml", ContentObject, []byte(aliases.String())},
+		{"yaml-aliases", "A YAML object with an anchor and an alias, which Kubernetes objects never need.",
+			"resources/gateway.networking.k8s.io/HTTPRoute/default/r.yaml", ContentObject, []byte(aliases)},
 	}
 }
 
@@ -452,7 +454,7 @@ func TestConformancePayload(t *testing.T) {
 			b := mustRead(t, data)
 			got := payloadSummary{Intent: c.intent}
 			for _, it := range b.Manifest().Items {
-				ev, reason := DecodeEvidence(b, it.Path, new(any))
+				ev, reason := DecodeEvidence(b, it.Path, it.ContentType, new(any))
 				ij := payloadItemJSON{Path: it.Path, ContentType: it.ContentType, Evidence: cmp.Or(string(reason), "usable")}
 				if ev.Err != nil {
 					ij.Error = ruleOf(ev.Err)
