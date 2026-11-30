@@ -1,0 +1,16 @@
+{
+  "intent": "A YAML object with more aliases than the YAML limit.",
+  "items": [
+    {
+      "path": "resources/gateway.networking.k8s.io/HTTPRoute/default/r.yaml",
+      "contentType": "object",
+      "evidence": "payload did not decode within the limits",
+      "error": "too many YAML aliases"
+    },
+    {
+      "path": "resources/gateway.networking.k8s.io/HTTPRoute/default/ok.yaml",
+      "contentType": "object",
+      "evidence": "usable"
+    }
+  ]
+}

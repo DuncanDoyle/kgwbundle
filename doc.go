@@ -7,12 +7,35 @@
 // converts its own types to these when it writes the manifest.
 //
 // Read checks an archive in memory against the reader limits and reconciles
-// the manifest with the members. DecodeJSON and DecodeYAML decode payload
-// content with bounded depth, node count and aliases.
+// the manifest with the members. A rule violation makes the archive
+// unreadable. Read decodes only the format metadata; payload members stay
+// bytes.
 //
-// DumpEvidence and ListenerEvidence apply the replica evidence rule, and
-// UnreliableMessages the redaction rule, so every reader decides the same
-// way. Bundle.Missing lists the inputs format 0 lacks.
+// # Payloads
+//
+// Every reader decodes payloads through this package, so all decide alike.
+// A payload that fails its decode makes its item unusable as evidence, a
+// coverage gap; it never makes the archive unreadable.
+//
+//   - YAML objects (content type "object") and JSON items (content type
+//     "json") go through DecodePayload, which applies DecodeYAML with
+//     DefaultYAMLLimits or DecodeJSON with DefaultJSONLimits. DecodeEvidence
+//     applies the evidence rule and this decode in one call.
+//   - A config dump (content type "config-dump") is not decoded here.
+//     DumpEvidence hands a usable dump's bytes, at most MaxPayloadSize, to
+//     the consumer's Envoy parser as they are. What that parser could not
+//     read shows in ListenerSections, and ListenerEvidence makes it a gap.
+//   - Text and Prometheus members are read as text.
+//
+// # Evidence
+//
+// ItemEvidence applies the evidence rule to any item: committed, not
+// truncated, and for an item from a Pod, a source that joins an inventoried
+// replica by namespace, Pod and UID with identity "verified". DumpEvidence
+// builds on it for a proxy replica's config dump, ListenerEvidence applies
+// the listener section rule, and UnreliableMessages the redaction rule.
+// Bundle.Committed stays the raw reconciliation, for coverage.
+// Bundle.Missing lists the inputs format 0 lacks.
 //
 // Changes are additive within a major version, and readers ignore unknown
 // fields. A manifest without formatVersion is format 0 (kgwctl v0.1.x).

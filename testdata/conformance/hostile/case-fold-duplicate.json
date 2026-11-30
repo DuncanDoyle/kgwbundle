@@ -1,0 +1,4 @@
+{
+  "intent": "case fold duplicate",
+  "error": "duplicate member path"
+}

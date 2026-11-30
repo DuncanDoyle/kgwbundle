@@ -86,7 +86,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 1,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "resources/gateway.networking.k8s.io/GatewayClass/_cluster/kgateway.yaml",
@@ -95,7 +96,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 1,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "resources/gateway.networking.k8s.io/HTTPRoute/default/example.yaml",
@@ -104,7 +106,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 1,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "workloads/default/deployments.yaml",
@@ -113,7 +116,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 0,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "workloads/default/events.yaml",
@@ -122,7 +126,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 0,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "workloads/default/pods.yaml",
@@ -131,7 +136,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 0,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "workloads/default/services.yaml",
@@ -140,7 +146,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 1,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "workloads/kgateway-system/deployments.yaml",
@@ -149,7 +156,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 1,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "workloads/kgateway-system/events.yaml",
@@ -158,7 +166,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 0,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "workloads/kgateway-system/pods.yaml",
@@ -166,8 +175,9 @@
         "committed": true,
         "consistent": true,
         "truncated": false,
-        "redactions": 2,
-        "unreliableMessages": false
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "workloads/kgateway-system/services.yaml",
@@ -176,7 +186,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 0,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "install/_cluster/kgateway.yaml",
@@ -185,7 +196,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 1,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "install/kgateway-system/kgateway.yaml",
@@ -194,7 +206,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 1,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "cluster/version.json",
@@ -203,7 +216,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 0,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "proxies/kgateway-system/http-replaced/server_info.json",
@@ -213,7 +227,8 @@
         "truncated": false,
         "redactions": 0,
         "identity": "verified",
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "check/check.json",
@@ -222,7 +237,8 @@
         "consistent": true,
         "truncated": false,
         "redactions": 0,
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "controller/kgateway-system/kgateway-7d9f8b6c5-abcde/logs/kgateway.log",
@@ -232,7 +248,8 @@
         "truncated": false,
         "redactions": 0,
         "identity": "verified",
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "proxies/kgateway-system/http-replaced/logs/kgateway-proxy.log",
@@ -242,7 +259,8 @@
         "truncated": false,
         "redactions": 0,
         "identity": "verified",
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "controller/kgateway-system/kgateway-7d9f8b6c5-abcde/metrics.txt",
@@ -252,7 +270,8 @@
         "truncated": false,
         "redactions": 0,
         "identity": "verified",
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "proxies/kgateway-system/http-replaced/metrics.txt",
@@ -262,7 +281,8 @@
         "truncated": false,
         "redactions": 0,
         "identity": "verified",
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "usable"
       },
       {
         "path": "proxies/kgateway-system/http-replaced/certs.json",
@@ -272,7 +292,8 @@
         "truncated": false,
         "redactions": 0,
         "identity": "changed",
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "identity not verified"
       },
       {
         "path": "proxies/kgateway-system/http-replaced/clusters.txt",
@@ -282,7 +303,8 @@
         "truncated": false,
         "redactions": 0,
         "identity": "changed",
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "identity not verified"
       },
       {
         "path": "proxies/kgateway-system/http-replaced/config_dump.json",
@@ -292,7 +314,8 @@
         "truncated": false,
         "redactions": 0,
         "identity": "changed",
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "identity not verified"
       },
       {
         "path": "proxies/kgateway-system/http-replaced/stats.txt",
@@ -302,7 +325,8 @@
         "truncated": false,
         "redactions": 0,
         "identity": "changed",
-        "unreliableMessages": false
+        "unreliableMessages": false,
+        "evidence": "identity not verified"
       }
     ],
     "unlisted": null,
@@ -320,7 +344,7 @@
         "identity": "annotation",
         "dump": {
           "usable": false,
-          "reason": "config dump identity not verified",
+          "reason": "identity not verified",
           "endpointsCaptured": false
         }
       }

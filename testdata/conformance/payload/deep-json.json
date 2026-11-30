@@ -1,0 +1,16 @@
+{
+  "intent": "A JSON item nested past the JSON depth limit.",
+  "items": [
+    {
+      "path": "cluster/version.json",
+      "contentType": "json",
+      "evidence": "payload did not decode within the limits",
+      "error": "nesting too deep"
+    },
+    {
+      "path": "resources/gateway.networking.k8s.io/HTTPRoute/default/ok.yaml",
+      "contentType": "object",
+      "evidence": "usable"
+    }
+  ]
+}

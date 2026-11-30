@@ -2,6 +2,7 @@ package kgwbundle
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -17,6 +18,7 @@ var update = flag.Bool("update", false, "rewrite testdata/conformance summaries 
 const (
 	writerDir  = "testdata/conformance/writer"
 	hostileDir = "testdata/conformance/hostile"
+	payloadDir = "testdata/conformance/payload"
 	// maxRecords caps the records a summary lists; the rest are counted.
 	maxRecords = 100
 	// maxHostileSize keeps large hostile archives out of the fixtures.
@@ -148,6 +150,8 @@ type recordJSON struct {
 	Identity   string     `json:"identity,omitempty"`
 	// Unreliable is UnreliableMessages for a committed record.
 	Unreliable *bool `json:"unreliableMessages,omitempty"`
+	// Evidence is DecodeEvidence's reason for a committed record, or "usable".
+	Evidence string `json:"evidence,omitempty"`
 }
 
 type replicaJSON struct {
@@ -171,6 +175,7 @@ type listenerSummaryJSON struct {
 	Last     int    `json:"last"`
 	Decoded  bool   `json:"decoded"`
 	Skipped  int    `json:"skipped"`
+	Eligible bool   `json:"eligible"`
 	Complete bool   `json:"complete"`
 	Reason   Reason `json:"reason,omitempty"`
 }
@@ -209,6 +214,8 @@ func summarize(b *Bundle, f writerFixture) *bundleSummary {
 			if r.Committed {
 				u := UnreliableMessages(b, r.Path)
 				rj.Unreliable = &u
+				_, reason := DecodeEvidence(b, r.Path, new(any))
+				rj.Evidence = cmp.Or(string(reason), "usable")
 			}
 			s.Records = append(s.Records, rj)
 		}
@@ -222,9 +229,10 @@ func summarize(b *Bundle, f writerFixture) *bundleSummary {
 		s.Replicas = append(s.Replicas, rj)
 	}
 	if f.listeners != nil {
-		complete, reason := ListenerEvidence(*f.listeners)
+		v := ListenerEvidence(*f.listeners)
 		l := f.listeners
-		s.Listeners = &listenerSummaryJSON{Used: l.Used, Last: l.Last, Decoded: l.Decoded, Skipped: l.Skipped, Complete: complete, Reason: reason}
+		s.Listeners = &listenerSummaryJSON{Used: l.Used, Last: l.Last, Decoded: l.Decoded, Skipped: l.Skipped,
+			Eligible: v.Eligible, Complete: v.Complete, Reason: v.Reason}
 	}
 	return s
 }
@@ -268,24 +276,38 @@ func TestConformanceWriter(t *testing.T) {
 	}
 }
 
-// TestConformanceHostile reads each hostile archive and checks the rule
-// error of its summary. With -update it rewrites the archives and summaries
-// from hostileCases, leaving out archives over maxHostileSize.
+// fixtureName is the file name of a hostile or payload case.
+func fixtureName(name string) string { return strings.ReplaceAll(strings.ToLower(name), " ", "-") }
+
+// TestConformanceHostile checks that the hostile archives are exactly the
+// hostileCases that fit maxHostileSize, each with the rule of its case, and
+// that Read refuses each with that rule. With -update it rewrites them.
 func TestConformanceHostile(t *testing.T) {
 	if *update {
 		writeHostile(t)
+	}
+	want := map[string]hostileCase{}
+	for _, tc := range hostileCases(t) {
+		if len(tc.data) <= maxHostileSize {
+			want[fixtureName(tc.name)] = tc
+		}
 	}
 	ents, err := os.ReadDir(hostileDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := 0
+	seen := map[string]bool{}
 	for _, e := range ents {
 		name, ok := strings.CutSuffix(e.Name(), ".tar.gz")
 		if !ok {
 			continue
 		}
-		n++
+		seen[name] = true
+		tc, ok := want[name]
+		if !ok {
+			t.Errorf("%s is not in hostileCases", e.Name())
+			continue
+		}
 		t.Run(name, func(t *testing.T) {
 			var s summary
 			raw, err := os.ReadFile(filepath.Join(hostileDir, name+".json"))
@@ -294,6 +316,9 @@ func TestConformanceHostile(t *testing.T) {
 			}
 			if err := json.Unmarshal(raw, &s); err != nil {
 				t.Fatal(err)
+			}
+			if s.Intent != tc.name || s.Error != tc.want.Error() || s.MaxTotal != tc.opts.MaxTotal {
+				t.Errorf("summary %+v, want case %q, rule %q", s, tc.name, tc.want)
 			}
 			data, err := os.ReadFile(filepath.Join(hostileDir, e.Name()))
 			if err != nil {
@@ -305,21 +330,36 @@ func TestConformanceHostile(t *testing.T) {
 			}
 		})
 	}
-	if n < 30 {
-		t.Errorf("%d hostile archives, want at least 30", n)
+	for name := range want {
+		if !seen[name] {
+			t.Errorf("%s.tar.gz is missing; run with -update", name)
+		}
 	}
 }
 
+// rules are the rule errors of Read and the decode helpers.
+var rules = []error{ErrMalformed, ErrLink, ErrNotRegular, ErrUnsafePath, ErrPathTooLong, ErrSecondRoot, ErrDuplicate,
+	ErrPathClash, ErrMemberTooLarge, ErrTotalTooLarge, ErrTooManyMembers, ErrTrailingData, ErrSecondStream,
+	ErrMissingManifest, ErrInvalidManifest, ErrFormatTooNew, ErrDepth, ErrTooManyNodes, ErrAliases, ErrMappingWidth}
+
 // ruleByText returns the rule error whose text is s.
 func ruleByText(s string) error {
-	for _, e := range []error{ErrMalformed, ErrLink, ErrNotRegular, ErrUnsafePath, ErrPathTooLong, ErrSecondRoot, ErrDuplicate,
-		ErrPathClash, ErrMemberTooLarge, ErrTotalTooLarge, ErrTooManyMembers, ErrTrailingData, ErrSecondStream,
-		ErrMissingManifest, ErrInvalidManifest, ErrFormatTooNew} {
+	for _, e := range rules {
 		if e.Error() == s {
 			return e
 		}
 	}
 	return errors.New("unknown rule " + s)
+}
+
+// ruleOf returns the text of the first rule err wraps, or err's text.
+func ruleOf(err error) string {
+	for _, e := range rules {
+		if errors.Is(err, e) {
+			return e.Error()
+		}
+	}
+	return err.Error()
 }
 
 // writeHostile writes the hostile archives that fit maxHostileSize.
@@ -331,7 +371,7 @@ func writeHostile(t *testing.T) {
 		if len(tc.data) > maxHostileSize {
 			continue
 		}
-		name := strings.ReplaceAll(strings.ToLower(tc.name), " ", "-")
+		name := fixtureName(tc.name)
 		if err := os.WriteFile(filepath.Join(hostileDir, name+".tar.gz"), tc.data, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -340,8 +380,111 @@ func writeHostile(t *testing.T) {
 	}
 }
 
+// payloadCase is an archive that Read accepts, with one item whose payload
+// fails the shared bounded decode next to one that passes (R11).
+type payloadCase struct {
+	name, intent, path, contentType string
+	body                            []byte
+}
+
+func payloadCases() []payloadCase {
+	var aliases strings.Builder
+	aliases.WriteString("kind: HTTPRoute\na: &a [x]\nb: [")
+	for i := range DefaultYAMLLimits.MaxAliases + 1 {
+		if i > 0 {
+			aliases.WriteString(", ")
+		}
+		aliases.WriteString("*a")
+	}
+	aliases.WriteString("]\n")
+	deep := `{"v":` + strings.Repeat("[", DefaultJSONLimits.MaxDepth) + strings.Repeat("]", DefaultJSONLimits.MaxDepth) + `}`
+	return []payloadCase{
+		{"deep-json", "A JSON item nested past the JSON depth limit.", "cluster/version.json", ContentJSON, []byte(deep)},
+		{"yaml-aliases", "A YAML object with more aliases than the YAML limit.",
+			"resources/gateway.networking.k8s.io/HTTPRoute/default/r.yaml", ContentObject, []byte(aliases.String())},
+	}
+}
+
+// payloadArchive is the archive of c: its item and a valid object.
+func payloadArchive(t testing.TB, c payloadCase) []byte {
+	const okPath = "resources/gateway.networking.k8s.io/HTTPRoute/default/ok.yaml"
+	ok := []byte("kind: HTTPRoute\nmetadata:\n  name: ok\n")
+	m := Manifest{FormatVersion: 1, Finalization: "complete", Items: []Item{
+		{Path: c.path, Size: int64(len(c.body)), ContentType: c.contentType, Status: ItemOK},
+		{Path: okPath, Size: int64(len(ok)), ContentType: ContentObject, Status: ItemOK},
+	}}
+	return tgz(t, append([]entry{file(c.path, c.body), file(okPath, ok)}, metadata(t, m)...)...)
+}
+
+// payloadSummary is what DecodeEvidence decides for each item of a payload
+// archive.
+type payloadSummary struct {
+	Intent string            `json:"intent"`
+	Items  []payloadItemJSON `json:"items"`
+}
+
+type payloadItemJSON struct {
+	Path        string `json:"path"`
+	ContentType string `json:"contentType"`
+	Evidence    string `json:"evidence"`
+	// Error is the rule the decode error wraps.
+	Error string `json:"error,omitempty"`
+}
+
+// TestConformancePayload reads each payload archive, which Read accepts, and
+// compares what DecodeEvidence decides per item with its summary. With
+// -update it rewrites the archives and summaries from payloadCases.
+func TestConformancePayload(t *testing.T) {
+	names := map[string]bool{}
+	for _, c := range payloadCases() {
+		names[c.name+".tar.gz"] = true
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(payloadDir, c.name+".tar.gz")
+			if *update {
+				if err := os.WriteFile(path, payloadArchive(t, c), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := mustRead(t, data)
+			got := payloadSummary{Intent: c.intent}
+			for _, it := range b.Manifest().Items {
+				ev, reason := DecodeEvidence(b, it.Path, new(any))
+				ij := payloadItemJSON{Path: it.Path, ContentType: it.ContentType, Evidence: cmp.Or(string(reason), "usable")}
+				if ev.Err != nil {
+					ij.Error = ruleOf(ev.Err)
+				}
+				got.Items = append(got.Items, ij)
+			}
+			if got.Items[0].Evidence != string(ReasonUndecodable) || got.Items[1].Evidence != "usable" {
+				t.Errorf("items %+v: want the first undecodable and the second usable", got.Items)
+			}
+			compareJSON(t, filepath.Join(payloadDir, c.name+".json"), got)
+		})
+	}
+	ents, err := os.ReadDir(payloadDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range ents {
+		if strings.HasSuffix(e.Name(), ".tar.gz") && !names[e.Name()] {
+			t.Errorf("%s is not in payloadCases", e.Name())
+		}
+	}
+}
+
 // checkSummary compares got with the summary at path, or writes it with -update.
 func checkSummary(t *testing.T, path string, got summary) {
+	t.Helper()
+	compareJSON(t, path, got)
+}
+
+// compareJSON compares got, encoded, with the file at path, or writes it
+// with -update.
+func compareJSON(t *testing.T, path string, got any) {
 	t.Helper()
 	if *update {
 		writeJSON(t, path, got)
@@ -375,7 +518,7 @@ func writeJSON(t *testing.T, path string, v any) {
 // TestConformanceFixtureSize keeps the conformance set small.
 func TestConformanceFixtureSize(t *testing.T) {
 	var total int64
-	for _, dir := range []string{writerDir, hostileDir} {
+	for _, dir := range []string{writerDir, hostileDir, payloadDir} {
 		ents, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatal(err)

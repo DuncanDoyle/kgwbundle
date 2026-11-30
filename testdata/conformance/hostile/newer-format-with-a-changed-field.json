@@ -1,0 +1,4 @@
+{
+  "intent": "newer format with a changed field",
+  "error": "bundle format too new"
+}

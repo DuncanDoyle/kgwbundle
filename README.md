@@ -10,10 +10,16 @@ b, err := kgwbundle.Read(os.Stdin, kgwbundle.ReadOptions{MaxTotal: 512 << 20})
 if err != nil {
 	// Match the rule with errors.Is: kgwbundle.ErrFormatTooNew, kgwbundle.ErrDuplicate, ...
 }
-rec, data, ok := b.Committed("proxies/gw/p-0/config_dump.json")
+// DecodeEvidence applies the evidence rule and the shared payload limits.
+var route map[string]any
+ev, reason := kgwbundle.DecodeEvidence(b, "resources/gateway.networking.k8s.io/HTTPRoute/default/r.yaml", &route)
 ```
 
-`DumpEvidence`, `ListenerEvidence` and `UnreliableMessages` hold the evidence and redaction rules, so every reader decides the same way. [`testdata/conformance`](testdata/conformance) has bundles that every reader must decode alike.
+`ItemEvidence`, `DecodeEvidence`, `DumpEvidence`, `ListenerEvidence` and `UnreliableMessages` hold the evidence and redaction rules, so every reader decides the same way. [`testdata/conformance`](testdata/conformance) has bundles that every reader must decode alike.
+
+A rule violation in the archive makes it unreadable. A payload is different: decode YAML objects and JSON items through `DecodePayload` or `DecodeEvidence`, and one that fails the shared limits is an unusable item, a coverage gap, never an unreadable archive. A config dump is not decoded by this module. `DumpEvidence` hands its bytes, at most `MaxPayloadSize`, to your Envoy parser, and `ListenerEvidence` turns what that parser could not read into a gap.
+
+Member names are compared ignoring case by Unicode simple case folding, as `strings.EqualFold` does. They are not Unicode-normalized.
 
 Changes are additive within a major version, and readers ignore unknown fields. A manifest without `formatVersion` is format 0 (kgwctl `v0.1.x`).
 

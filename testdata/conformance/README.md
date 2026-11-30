@@ -9,15 +9,19 @@ Archives written by the real kgwctl writer, with fake clients: a Kubernetes API 
 Each `<name>.json` holds:
 
 - `intent`: what the archive shows.
-- `bundle`: the reader's result. It has the format, the missing inputs (`Missing`), the metadata state, the omission counters and the collectors. It has every record of the manifest, in manifest order, with `UnreliableMessages` for each committed one. A summary lists at most 100 records and counts the rest in `recordsNotListed`. `replicas` has `DumpEvidence` for each proxy replica.
+- `bundle`: the reader's result. It has the format, the missing inputs (`Missing`), the metadata state, the omission counters and the collectors. It has every record of the manifest, in manifest order. Each committed record has `UnreliableMessages` (`unreliableMessages`) and the reason `DecodeEvidence` gives (`evidence`, `usable` when it is evidence). A summary lists at most 100 records and counts the rest in `recordsNotListed`. `replicas` has `DumpEvidence` for each proxy replica.
 - `bundle.check`: the recorded check report's `incomplete` inputs and each install's state and finding counts. No fixture is meant to carry a recorded finding, so none can mask a listener finding or a gap. `TestConformanceWriter` fails on any error or warning.
-- `bundle.listeners`: the listener section facts that an Envoy parser must report for the first proxy replica's dump, and what `ListenerEvidence` decides from them. Indexes are positions in the dump's `configs` list. The module does not parse Envoy configuration, so a consumer checks its own parser against these facts.
+- `bundle.listeners`: the listener section facts that an Envoy parser must report for the first proxy replica's dump, and what `ListenerEvidence` decides from them: `eligible` (the valid entries of the used section count as evidence) and `complete` (no gap). Indexes are positions in the dump's `configs` list. The module does not parse Envoy configuration, so a consumer checks its own parser against these facts.
 
-The listener fixtures have crafted config dumps inside writer-produced bundles: a listener with `error_state`, a rejected listener, an empty, missing or undecodable listeners section, `null` entries, two sections where the last fails, an earlier malformed section before a valid last one, and a malformed entry next to a listener with `error_state`.
+The listener fixtures have crafted config dumps inside writer-produced bundles: a listener with `error_state`, a rejected listener, an empty, missing or undecodable listeners section, `null` entries, two sections where the last fails, an earlier malformed section before a valid last one, and a malformed entry next to a listener with `error_state`. The fake admin port adds an EDS section only when the writer asks for endpoints, so `no-endpoints` has none.
 
 ## `hostile/`
 
-Archives that `Read` must refuse, built by `hostileCases` in `limits_test.go`. Each `<name>.json` names the rule error text (`error`) and the total cap to read with (`maxTotal`, zero for the default). Archives over 64Ki are left out. The archive with too many members is too large to keep, so only `TestMemberCount` builds it.
+Archives that `Read` must refuse, built by `hostileCases` in `limits_test.go`. Each `<name>.json` names the case (`intent`), the rule error text (`error`) and the total cap to read with (`maxTotal`, zero for the default). `TestConformanceHostile` checks that the archives are exactly the cases that fit 64Ki, each with its rule. The archive with too many members is too large to keep, so only `TestMemberCount` builds it.
+
+## `payload/`
+
+Archives that `Read` accepts, built by `payloadCases` in `conformance_test.go`. Each holds an item whose payload fails the shared bounded decode (a JSON item nested too deep, a YAML object with too many aliases) next to a valid object. Each `<name>.json` lists every item with its content type, the reason `DecodeEvidence` gives (`evidence`) and the rule its decode error wraps (`error`). The failing item is unusable, a coverage gap; the archive stays readable.
 
 ## Regenerate
 
@@ -31,7 +35,7 @@ The summaries are reviewed in the diff, not just regenerated.
      go test ./internal/app -run TestConformanceFixtures -count=1
    ```
 
-2. Rewrite the summaries and the hostile archives in this module:
+2. Rewrite the summaries and the hostile and payload archives in this module:
 
    ```sh
    go test -run TestConformance -update ./...

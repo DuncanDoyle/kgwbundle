@@ -1,0 +1,4 @@
+{
+  "intent": "name not UTF-8",
+  "error": "unsafe member path"
+}
