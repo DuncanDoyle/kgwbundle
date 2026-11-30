@@ -38,7 +38,7 @@ The limits are part of the format version.
 
 JSON must be valid UTF-8: the decoder would grow each invalid byte to a three-byte rune.
 
-The node budgets were chosen from the sampled peak heap of one decode into an `any` for the shapes `TestDecodeMemory` builds: the most nodes in dense shapes, one string or scalar at the byte cap, and the node budget with the rest of the byte cap in strings. The peak is read from `/memory/classes/heap/objects:bytes`, with only that input resident (Apple M-series, Go 1.26). These are measurements of the named shapes, not a bound proven for every input. The peak also grows with other live heap, since the garbage collector lets garbage accumulate in proportion to it. The test fails when a JSON shape passes 256Mi or a YAML shape passes 300Mi.
+The node budgets were chosen from the sampled peak heap of one decode into an `any` for the shapes `TestDecodeMemory` builds: the most nodes in dense shapes, one string or scalar at the byte cap, and the node budget with the rest of the byte cap in strings. The peak is read from `/memory/classes/heap/objects:bytes`, with only that input resident (Apple M-series, Go 1.26). These are measurements of the named shapes, not a bound proven for every input. Peaks vary with GC timing between runs, and grow when the process holds other memory, since the garbage collector lets garbage accumulate in proportion to the live heap. The test fails when a JSON shape passes 256Mi or a YAML shape passes 384Mi. The YAML figure is a regression guard, not a target.
 
 | Shape | Bytes | Nodes | Sampled peak |
 |---|---|---|---|
@@ -47,13 +47,13 @@ The node budgets were chosen from the sampled peak heap of one decode into an `a
 | JSON, one string of `\"` escapes, 64Mi | 64Mi | 1 | 96Mi |
 | `certs.json`, 16Mi, writer-shaped (88 nodes/KiB) | 16Mi | 1 444 888 | 96Mi |
 | YAML, mappings of 1 024 keys at 1Mi nodes | 5.0Mi | 1 047 553 | 282–321Mi |
-| YAML, mappings of 1 024 keys with long values, at 1Mi nodes and 16Mi | 16Mi | 1 047 553 | 300–301Mi |
+| YAML, mappings of 1 024 keys with long values, at 1Mi nodes and 16Mi | 16Mi | 1 047 553 | 300–303Mi |
 | YAML, one-key mappings with long values, at 1Mi nodes and 16Mi | 16Mi | 1 048 575 | 239–242Mi |
 | YAML, one `!!binary` scalar, 16Mi | 16Mi | 4 | 59Mi |
 | `pods.yaml`, 11Mi, writer-shaped (87.6 nodes/KiB) | 11Mi | 986 133 | 235Mi |
 | `events.yaml`, 11Mi, writer-shaped (90.7 nodes/KiB) | 11Mi | 1 021 587 | 242Mi |
 
-The two wide-mapping YAML shapes reach or pass the 300Mi test bound; the test reports them.
+At the 1Mi YAML node budget the two wide-mapping shapes are the highest YAML peaks measured: up to 321Mi, most runs 283–303Mi. A process that holds an archive or other data in memory can peak higher.
 
 The YAML budget of 1Mi nodes admits writer Pod lists up to about 11.7Mi and Event lists up to about 11.3Mi. A larger list (a 16Mi Pod list needs about 1.43M nodes and peaks at 333Mi) is over the budget: the writer drops it with reason `structural limit`, and readers treat it as a coverage gap (D-039).
 

@@ -41,8 +41,10 @@ var (
 	// DefaultYAMLLimits are the payload limits of YAML objects (content type
 	// "object"), which the writer caps at 16Mi and checks with CheckYAML
 	// before it commits one. Kubernetes objects need no anchors or aliases.
-	// At the 1Mi node budget the tested shapes peak at up to about 300Mi of
-	// heap, and writer Pod lists up to about 11.7Mi fit (README).
+	// At the 1Mi node budget the tested wide-mapping shapes peak at up to
+	// 321Mi of heap, varying with GC timing and growing with other live
+	// memory; the memory test guards at 384Mi. Writer Pod lists up to about
+	// 11.7Mi fit (README).
 	DefaultYAMLLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 1 << 20, MaxMappingKeys: defaultMappingKeys, MaxBytes: 16 << 20}
 	// DefaultDumpLimits are the structural limits DumpEvidence checks on a
 	// config dump before any parser sees it.
