@@ -55,6 +55,28 @@ func TestUnreliableMessages(t *testing.T) {
 		{"duplicate entry hides a hit", obj, "object", 1,
 			footer(hit(obj, "pattern", "status.conditions[].message")+","+hit(obj, "key-name", "spec.x"), 0), true},
 		{"entry without a path", obj, "object", 1, footer(`{"findings":[]},`+hit(obj, "key-name", "spec.x"), 0), true},
+		// A repeated field, in any spelling encoding/json folds to the same
+		// field, would let the last value hide the first.
+		{"repeated location hides a hit", obj, "object", 1,
+			footer(`{"path":"`+obj+`","findings":[{"rule":"pattern","location":"status.conditions[].message","location":"spec.x","count":1}]}`, 0), true},
+		{"case variant location hides a hit", obj, "object", 1,
+			footer(`{"path":"`+obj+`","findings":[{"rule":"pattern","location":"status.conditions[].message","Location":"spec.x","count":1}]}`, 0), true},
+		{"repeated rule", obj, "object", 1,
+			footer(`{"path":"`+obj+`","findings":[{"rule":"pattern","RULE":"key-name","location":"metadata.labels[key]","count":1}]}`, 0), true},
+		{"repeated findings", obj, "object", 1,
+			footer(`{"path":"`+obj+`","findings":[{"rule":"pattern","location":"metadata.labels[key]","count":1}],"findings":[{"rule":"key-name","location":"spec.x","count":1}]}`, 0), true},
+		{"repeated path", obj, "object", 1, footer(`{"path":"other","Path":"`+obj+`","findings":[{"rule":"key-name","location":"spec.x","count":1}]}`, 0), true},
+		{"repeated files", obj, "object", 1,
+			[]byte(`{"files":[` + hit(obj, "pattern", "metadata.labels[key]") + `],"files":[` + hit(obj, "key-name", "spec.x") + `],"filesOmitted":0}`), true},
+		// Counts that wrap int must not add up to the record's redactions.
+		{"counts wrap", obj, "object", 3, footer(`{"path":"`+obj+`","findings":[`+
+			`{"rule":"key-name","location":"spec.a","count":9223372036854775807},`+
+			`{"rule":"key-name","location":"spec.b","count":9223372036854775807},`+
+			`{"rule":"key-name","location":"spec.c","count":5}]}`, 0), true},
+		{"counts over the redactions", obj, "object", 1, footer(`{"path":"`+obj+`","findings":[`+
+			`{"rule":"key-name","location":"spec.a","count":2}]}`, 0), true},
+		{"counts add up", obj, "object", 3, footer(`{"path":"`+obj+`","findings":[`+
+			`{"rule":"key-name","location":"spec.a","count":2},{"rule":"key-name","location":"spec.b","count":1}]}`, 0), false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

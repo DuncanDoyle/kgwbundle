@@ -16,11 +16,11 @@ const rulePattern = "pattern"
 // been rewritten by redaction, so a check that parses them must treat them as
 // unknown. A file whose committed record has no redactions is reliable.
 // Otherwise it is unreliable when redactions.json is missing, invalid or
-// clipped; when the file's entry is missing, malformed or listed twice; when
-// the entry omitted findings or its counts do not add up to the record's
-// redactions; or when it has a pattern hit at a condition message, a label
-// value or a Prometheus sample. A file without a committed record is
-// unreliable.
+// clipped (a repeated field makes it invalid); when the file's entry is
+// missing, malformed or listed twice; when the entry omitted findings or its
+// counts do not add up to exactly the record's redactions; or when it has a
+// pattern hit at a condition message, a label value or a Prometheus sample.
+// A file without a committed record is unreliable.
 func UnreliableMessages(b *Bundle, path string) bool {
 	r, _, ok := b.Committed(path)
 	if !ok {
@@ -36,14 +36,15 @@ func UnreliableMessages(b *Bundle, path string) bool {
 	if !ok || f.FindingsOmitted > 0 {
 		return true
 	}
-	sum := 0
+	// The counts spend the record's redactions, so a large count cannot wrap.
+	left := r.Redactions
 	for _, fd := range f.Findings {
-		if fd.Rule == rulePattern && messageLocation(fd.Location, r.ContentType) {
+		if fd.Rule == rulePattern && messageLocation(fd.Location, r.ContentType) || fd.Count > left {
 			return true
 		}
-		sum += fd.Count
+		left -= fd.Count
 	}
-	return sum != r.Redactions
+	return left != 0
 }
 
 // messageLocation reports whether loc is a message a check parses: a

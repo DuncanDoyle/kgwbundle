@@ -67,6 +67,8 @@ type capReader struct {
 	r    io.Reader
 	room int64
 	read int64 // bytes read so far
+	// tail keeps the first bytes read since it was last emptied, up to its capacity.
+	tail []byte
 }
 
 func (c *capReader) Read(p []byte) (int, error) {
@@ -75,6 +77,7 @@ func (c *capReader) Read(p []byte) (int, error) {
 	}
 	n, err := c.r.Read(p)
 	c.read += int64(n)
+	c.tail = append(c.tail, p[:min(n, cap(c.tail)-len(c.tail))]...)
 	if c.room -= int64(n); c.room < 0 {
 		return n, ruleError(ErrTotalTooLarge, "uncompressed size")
 	}
@@ -101,13 +104,15 @@ const blockSize = 512
 // readTar reads every entry of tr; cr is the stream below tr.
 func (a *archive) readTar(tr *tar.Reader, cr *capReader) error {
 	var pad int64 // padding after the last member's data, which Next skips
+	cr.tail = make([]byte, 0, blockSize+2*blockSize)
 	for {
 		before := cr.read
+		cr.tail = cr.tail[:0]
 		h, err := tr.Next()
 		if err == io.EOF {
-			// Go returns io.EOF after zero, one or two end blocks; the format
-			// requires both.
-			if cr.read-before != pad+2*blockSize {
+			// Go returns io.EOF after zero, one or two end blocks, also when an
+			// extension record took their place; the format requires two zero blocks.
+			if cr.read-before != pad+2*blockSize || !zero(cr.tail[pad:]) {
 				return ruleError(ErrMalformed, "tar: missing end blocks")
 			}
 			return nil
@@ -156,6 +161,9 @@ func (a *archive) readTar(tr *tar.Reader, cr *capReader) error {
 		}
 	}
 }
+
+// zero reports whether b holds only zero bytes.
+func zero(b []byte) bool { return len(bytes.Trim(b, "\x00")) == 0 }
 
 // foldKey returns s with each rune replaced by the smallest rune of its
 // Unicode simple case folding orbit, so two valid UTF-8 names have the same

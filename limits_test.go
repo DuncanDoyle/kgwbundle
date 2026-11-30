@@ -95,6 +95,12 @@ func hostileCases(t testing.TB) []hostileCase {
 	newer := []byte(`{"kind":"BundleManifest","item":{"formatVersion":2,"items":"a changed type"}}`)
 	deep := []byte(`{"kind":"BundleManifest","item":{"formatVersion":1,"x":` + strings.Repeat("[", 200) + strings.Repeat("]", 200) + `}}`)
 	badName := gz(t, append(append(rawHeader(testRoot+"/a\xff", tar.TypeReg, 1, false, nil), padBlock([]byte("x"))...), valid...))
+	// orphan ends the archive with an extension record of two blocks in place
+	// of the end blocks, so the byte count alone matches a proper end.
+	orphan := func(typ byte, body []byte, gnu bool) []byte {
+		raw := append(append([]byte{}, valid[:len(valid)-1024]...), rawHeader(testRoot+"/x", typ, int64(len(body)), gnu, nil)...)
+		return gz(t, append(raw, padBlock(body)...))
+	}
 	return []hostileCase{
 		{"no manifest", tgz(t, file("a", []byte("x"))), ReadOptions{}, ErrMissingManifest},
 		{"newer format", tgz(t, metadata(t, Manifest{FormatVersion: FormatVersion + 1})...), ReadOptions{}, ErrFormatTooNew},
@@ -103,6 +109,8 @@ func hostileCases(t testing.TB) []hostileCase {
 		{"deep manifest", tgz(t, file(ManifestFile, deep)), ReadOptions{}, ErrDepth},
 		{"no tar end blocks", gz(t, valid[:len(valid)-1024]), ReadOptions{}, ErrMalformed},
 		{"one tar end block", gz(t, valid[:len(valid)-512]), ReadOptions{}, ErrMalformed},
+		{"orphaned PAX record at the end", orphan(tar.TypeXHeader, paxRecords("comment", "x"), false), ReadOptions{}, ErrMalformed},
+		{"orphaned GNU long name at the end", orphan(tar.TypeGNULongName, []byte(testRoot+"/long"), true), ReadOptions{}, ErrMalformed},
 		{"duplicate directory", with(dir("d/"), dir("d/")), ReadOptions{}, ErrDuplicate},
 		{"case duplicate directory", with(dir("d/"), dir("D/")), ReadOptions{}, ErrDuplicate},
 		{"duplicate root directory", with(entry{name: testRoot + "/", typ: tar.TypeDir}, entry{name: testRoot + "/", typ: tar.TypeDir}), ReadOptions{}, ErrDuplicate},
