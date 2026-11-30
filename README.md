@@ -55,7 +55,7 @@ The node budgets were chosen from the sampled heap of one decode into an `any` f
 
 At the 1Mi YAML node budget the two wide-mapping shapes are the highest YAML peaks measured: up to 321Mi, most runs 281–305Mi. A process that holds an archive or other data in memory can peak higher.
 
-The YAML budget of 1Mi nodes admits writer Pod lists up to about 11.7Mi and Event lists up to about 11.3Mi. A larger list (a 16Mi Pod list needs about 1.43M nodes and peaks at 333Mi) is over the budget: the writer drops it with reason `structural limit`, and readers treat it as a coverage gap (D-039).
+The YAML budget of 1Mi nodes admits writer Pod lists up to about 11.7Mi and Event lists up to about 11.3Mi. A larger list (a 16Mi Pod list needs about 1.43M nodes and peaks at about 317Mi) is over the budget: the writer drops it with reason `structural limit`, and readers treat it as a coverage gap (D-039).
 
 ## License
 
