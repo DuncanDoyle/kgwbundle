@@ -24,36 +24,30 @@ func heapNow() uint64 {
 // peakHeap runs fn and returns the highest heap object bytes seen while it
 // ran, less the heap before it, so data fn reads counts as already resident.
 // fn starts only once the sampler runs, and a last reading is taken as fn
-// returns, before the result can be collected.
-func peakHeap(fn func()) uint64 {
+// returns, with fn's result still alive.
+func peakHeap(fn func() any) uint64 {
 	runtime.GC()
 	base := heapNow()
-	var peak atomic.Uint64
 	var stop atomic.Bool
 	started := make(chan struct{})
+	var sampled uint64 // written by the sampler only, read after it joins
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		note := func() {
-			if v := heapNow(); v > peak.Load() {
-				peak.Store(v)
-			}
-		}
-		note()
+		sampled = heapNow()
 		close(started)
 		// A short sleep, not a spin: a spinning sampler takes idle time from the GC and inflates the heap.
 		for !stop.Load() {
-			note()
+			sampled = max(sampled, heapNow())
 			time.Sleep(20 * time.Microsecond)
 		}
 	})
 	<-started
-	fn()
-	if v := heapNow(); v > peak.Load() {
-		peak.Store(v)
-	}
+	result := fn()
+	end := heapNow()
+	runtime.KeepAlive(result)
 	stop.Store(true)
 	wg.Wait()
-	return max(peak.Load(), base) - base
+	return max(sampled, end, base) - base
 }
 
 // padded returns build(p) with the largest p that keeps it within size bytes,
@@ -170,26 +164,26 @@ const peakBudget = 256 << 20
 const yamlPeakBudget = 384 << 20
 
 // TestDecodeMemory decodes into an any each shape of yamlShapes and
-// jsonShapes, and logs its sampled peak heap with the input resident. JSON
-// shapes must stay within peakBudget, YAML shapes within yamlPeakBudget: a
-// measurement of these shapes, not a proof for every input. It also logs
-// writer-shaped Pod and Event lists at 11Mi, about the most the YAML budget
-// admits, and at 16Mi.
+// jsonShapes, with only that input resident, and logs its sampled peak heap
+// above the pre-decode baseline. JSON shapes must stay within peakBudget,
+// YAML shapes within yamlPeakBudget: a measurement of these shapes, not a
+// proof for every input. It also logs, without a bound, writer-shaped Pod
+// and Event lists at 11Mi, about the most the YAML budget admits, and at 16Mi.
 func TestDecodeMemory(t *testing.T) {
 	if testing.Short() || raceEnabled {
 		t.Skip("measures heap at the node budgets; the race detector inflates it")
 	}
 	measure := func(name string, data []byte, yaml bool, l DecodeLimits) uint64 {
 		t.Helper()
-		var v any
 		var err error
-		peak := peakHeap(func() {
+		peak := peakHeap(func() any {
+			var v any
 			if yaml {
 				err = DecodeYAML(data, &v, l)
 			} else {
 				err = DecodeJSON(data, &v, l)
 			}
-			runtime.KeepAlive(v)
+			return v
 		})
 		var nodes int64
 		if yaml {
@@ -197,7 +191,7 @@ func TestDecodeMemory(t *testing.T) {
 		} else {
 			nodes = jsonNodes(data)
 		}
-		t.Logf("%-36s %9d bytes %8d nodes  peak %4d MiB", name, len(data), nodes, peak>>20)
+		t.Logf("%-36s %9d bytes %8d nodes (%.1f/KiB)  peak %4d MiB", name, len(data), nodes, float64(nodes)*1024/float64(len(data)), peak>>20)
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -213,22 +207,21 @@ func TestDecodeMemory(t *testing.T) {
 			t.Errorf("yaml %s: peak heap %d MiB, bound %d MiB", name, peak>>20, yamlPeakBudget>>20)
 		}
 	}
-	const size = 16 << 20
+	// Writer-shaped rows, logged only; each input is built when measured.
 	eventArgs := func(i int) []any { return []any{i, i} }
-	pods := fill("apiVersion: v1\nitems:\n", podYAML, "kind: List\nmetadata: {}\n", size, podArgs)
-	events := fill("apiVersion: v1\nitems:\n", eventYAML, "kind: List\nmetadata: {}\n", size, eventArgs)
-	certs := fill(`{"certificates":[`, certJSON+",", `{}]}`, size, eventArgs)
+	pods := func(size int) []byte {
+		return fill("apiVersion: v1\nitems:\n", podYAML, "kind: List\nmetadata: {}\n", size, podArgs)
+	}
+	events := func(size int) []byte {
+		return fill("apiVersion: v1\nitems:\n", eventYAML, "kind: List\nmetadata: {}\n", size, eventArgs)
+	}
 	unbounded := DefaultYAMLLimits
 	unbounded.MaxNodes = 1 << 40
-	measure("yaml pods 16Mi (over the budget)", pods, true, unbounded)
-	measure("yaml events 16Mi (over the budget)", events, true, unbounded)
-	measure("json certs 16Mi", certs, false, DefaultJSONLimits)
-	const admitted = 11 << 20 // about the largest writer lists the YAML budget admits
-	measure("yaml pods 11Mi", fill("apiVersion: v1\nitems:\n", podYAML, "kind: List\nmetadata: {}\n", admitted, podArgs), true, DefaultYAMLLimits)
-	measure("yaml events 11Mi", fill("apiVersion: v1\nitems:\n", eventYAML, "kind: List\nmetadata: {}\n", admitted, eventArgs), true, DefaultYAMLLimits)
-	t.Logf("nodes per KiB: pods %.1f, events %.1f, certs %.1f",
-		float64(yamlEstimate(pods))*1024/float64(len(pods)), float64(yamlEstimate(events))*1024/float64(len(events)),
-		float64(jsonNodes(certs))*1024/float64(len(certs)))
+	measure("yaml pods 16Mi (over the budget)", pods(16<<20), true, unbounded)
+	measure("yaml events 16Mi (over the budget)", events(16<<20), true, unbounded)
+	measure("json certs 16Mi", fill(`{"certificates":[`, certJSON+",", `{}]}`, 16<<20, eventArgs), false, DefaultJSONLimits)
+	measure("yaml pods 11Mi", pods(11<<20), true, DefaultYAMLLimits) // about the largest the YAML budget admits
+	measure("yaml events 11Mi", events(11<<20), true, DefaultYAMLLimits)
 }
 
 // podArgs are the fill arguments of podYAML for Pod i.
