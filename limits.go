@@ -21,6 +21,12 @@ const (
 	// DefaultMaxTotal is the total cap Read uses when ReadOptions.MaxTotal is
 	// not set: the writer's default size.
 	DefaultMaxTotal = 512 << 20
+	// MaxPathLength caps a member name in bytes, root included. Writer
+	// paths are at most about 2Ki.
+	MaxPathLength = 4096
+	// MaxPathComponents caps the components of a member name, root
+	// included. Writer paths have at most 9.
+	MaxPathComponents = 32
 	// maxTarPadding bounds the zero bytes after the tar end blocks, which tar
 	// tools write to fill their last record.
 	maxTarPadding = 1 << 20
@@ -62,6 +68,9 @@ var (
 	// ErrUnsafePath means a member path is absolute, unclean or has a ".."
 	// component.
 	ErrUnsafePath = errors.New("unsafe member path")
+	// ErrPathTooLong means a member path is over MaxPathLength bytes or
+	// MaxPathComponents components.
+	ErrPathTooLong = errors.New("member path too long")
 	// ErrSecondRoot means a member is outside the archive's single root.
 	ErrSecondRoot = errors.New("member outside the single root")
 	// ErrDuplicate means two member paths are equal, ignoring case.

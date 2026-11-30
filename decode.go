@@ -12,34 +12,59 @@ type DecodeLimits struct {
 	// MaxDepth caps the nesting of objects and arrays (JSON) or of mappings
 	// and sequences (YAML), counting the outermost as 1.
 	MaxDepth int
-	// MaxNodes caps the objects and arrays of a JSON document, or every node
-	// of a YAML document after its aliases are expanded.
+	// MaxNodes caps the nodes of a document: JSON objects, arrays, keys and
+	// values, or YAML nodes. Both helpers check it before they allocate, so
+	// it bounds memory: decoding costs roughly 100 bytes per JSON node into
+	// an any and 250 bytes per YAML node.
 	MaxNodes int64
 	// MaxAliases caps the alias nodes of a YAML document. JSON ignores it.
 	MaxAliases int
+	// MaxBytes caps the input; zero means MaxPayloadSize.
+	MaxBytes int64
 }
 
-// DefaultDecodeLimits are limits for payload members up to MaxPayloadSize.
-var DefaultDecodeLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 4 << 20, MaxAliases: 100}
+var (
+	// DefaultJSONLimits fit payload JSON up to MaxPayloadSize, such as a
+	// config dump.
+	DefaultJSONLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 8 << 20, MaxBytes: MaxPayloadSize}
+	// DefaultYAMLLimits fit the writer's YAML objects, which it caps at 16Mi.
+	DefaultYAMLLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 2 << 20, MaxAliases: 100, MaxBytes: 16 << 20}
+)
 
 // metaLimits bound the format metadata, whose shapes are shallow.
 var metaLimits = DecodeLimits{MaxDepth: 32, MaxNodes: 2 << 20}
 
+// checkBytes applies l.MaxBytes.
+func checkBytes(data []byte, l DecodeLimits) error {
+	limit := l.MaxBytes
+	if limit <= 0 {
+		limit = MaxPayloadSize
+	}
+	if int64(len(data)) > limit {
+		return ruleError(ErrMemberTooLarge, "document is %d bytes, cap %d", len(data), limit)
+	}
+	return nil
+}
+
 // DecodeJSON decodes data into v, like json.Unmarshal, after checking its
-// depth and container count against l.
+// size, depth and node count against l.
 func DecodeJSON(data []byte, v any, l DecodeLimits) error {
+	if err := checkBytes(data, l); err != nil {
+		return err
+	}
 	if err := scanJSON(data, l); err != nil {
 		return err
 	}
 	return json.Unmarshal(data, v)
 }
 
-// scanJSON checks the depth and container count of data, skipping strings.
-// Syntax is left to json.Unmarshal.
+// scanJSON checks the depth and node count of data without allocating: it
+// counts containers, strings and the first byte of each other scalar. Syntax
+// is left to json.Unmarshal.
 func scanJSON(data []byte, l DecodeLimits) error {
 	var depth int
 	var nodes int64
-	inStr, esc := false, false
+	inStr, esc, inLit := false, false, false
 	for _, c := range data {
 		if inStr {
 			switch {
@@ -52,27 +77,61 @@ func scanJSON(data []byte, l DecodeLimits) error {
 			}
 			continue
 		}
+		node := false
 		switch c {
 		case '"':
-			inStr = true
+			inStr, inLit, node = true, false, true
 		case '{', '[':
 			if depth++; depth > l.MaxDepth {
 				return ruleError(ErrDepth, "JSON deeper than %d", l.MaxDepth)
 			}
-			if nodes++; nodes > l.MaxNodes {
-				return ruleError(ErrTooManyNodes, "more than %d JSON objects and arrays", l.MaxNodes)
-			}
+			inLit, node = false, true
 		case '}', ']':
 			depth--
+			inLit = false
+		case ',', ':', ' ', '\t', '\n', '\r':
+			inLit = false
+		default:
+			// A number, true, false or null: one node per run of such bytes.
+			node, inLit = !inLit, true
+		}
+		if node {
+			if nodes++; nodes > l.MaxNodes {
+				return ruleError(ErrTooManyNodes, "more than %d JSON nodes", l.MaxNodes)
+			}
 		}
 	}
 	return nil
 }
 
+// yamlEstimate over-estimates the nodes of a YAML document without parsing
+// it. Every node follows an indicator or a line break, so it counts those
+// bytes, quoted or not: ',' twice for a flow entry with an implied null,
+// '[' and '{' twice, ':', '-', '?', '*' and newlines once, plus two.
+func yamlEstimate(data []byte) int64 {
+	n := int64(2)
+	for _, c := range data {
+		switch c {
+		case ',', '[', '{':
+			n += 2
+		case ':', '-', '?', '*', '\n':
+			n++
+		}
+	}
+	return n
+}
+
 // DecodeYAML decodes the first document of data into v after checking its
-// depth, aliases and expanded node count against l. The document is parsed
-// into a node tree first, so data should itself be size-bounded.
+// size, depth, aliases and expanded node count against l. A cheap estimate
+// that over-counts nodes is checked before parsing, so memory stays bounded
+// by MaxNodes.
 func DecodeYAML(data []byte, v any, l DecodeLimits) error {
+	if err := checkBytes(data, l); err != nil {
+		return err
+	}
+	if n := yamlEstimate(data); n > l.MaxNodes {
+		return ruleError(ErrTooManyNodes, "about %d YAML nodes, more than %d", n, l.MaxNodes)
+	}
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil {
 		return err

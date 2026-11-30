@@ -92,9 +92,10 @@ func TestTruncatedMember(t *testing.T) {
 		{Path: "cut.log", Size: int64(len(cut)), Status: ItemOK},
 		{Path: "mid.log", Size: int64(len(mid)), Status: ItemOK},
 		{Path: "sealed.log", Size: 1, Status: ItemOK, Reason: "truncated: sealed"},
+		{Path: "other.log", Size: 1, Status: ItemOK, Reason: "truncatedness"},
 	}}
-	b := mustRead(t, tgz(t, append([]entry{file("cut.log", cut), file("mid.log", mid), file("sealed.log", []byte("x"))}, metadata(t, m)...)...))
-	for p, want := range map[string]bool{"cut.log": true, "mid.log": false, "sealed.log": true} {
+	b := mustRead(t, tgz(t, append([]entry{file("cut.log", cut), file("mid.log", mid), file("sealed.log", []byte("x")), file("other.log", []byte("x"))}, metadata(t, m)...)...))
+	for p, want := range map[string]bool{"cut.log": true, "mid.log": false, "sealed.log": true, "other.log": false} {
 		if r, _, _ := b.Committed(p); r.Truncated != want {
 			t.Errorf("%s truncated = %v, want %v", p, r.Truncated, want)
 		}
@@ -140,12 +141,20 @@ func TestMetadata(t *testing.T) {
 		}
 	})
 	t.Run("findings cut", func(t *testing.T) {
+		// A per-file count stays with that file; it does not clip the footer.
 		b := mustRead(t, tgz(t,
 			file(ManifestFile, manifestJSON(t, m)),
-			file(RedactionsFile, []byte(`{"files": [{"path":"a","findings":[],"findingsOmitted":2}], "filesOmitted": 0}`)),
+			file(RedactionsFile, []byte(`{"files": [{"path":"a","findings":[{"rule":"r"}],"findingsOmitted":2}], "filesOmitted": 0}`)),
 		))
-		if s := b.Metadata(RedactionsFile); !s.Clipped {
+		if s := b.Metadata(RedactionsFile); s != (MetaState{Present: true, Valid: true}) {
 			t.Errorf("redactions = %+v", s)
+		}
+		f, ok := b.Redacted("a")
+		if !ok || f.FindingsOmitted != 2 || len(f.Findings) != 1 || string(f.Findings[0]) != `{"rule":"r"}` {
+			t.Errorf("Redacted(a) = %+v %v", f, ok)
+		}
+		if _, ok := b.Redacted("b"); ok {
+			t.Error("Redacted(b) found")
 		}
 	})
 	t.Run("invalid", func(t *testing.T) {

@@ -33,7 +33,7 @@ func Read(r io.Reader, opts ReadOptions) (*Bundle, error) {
 	}
 	zr.Multistream(false)
 	cr := &capReader{r: zr, room: limit}
-	a := archive{payload: map[string][]byte{}, meta: map[string][]byte{}, files: map[string]bool{}, dirs: map[string]bool{}}
+	a := archive{payload: map[string][]byte{}, meta: map[string][]byte{}, files: map[string]bool{}, dirs: map[string]bool{}, alloc: limit}
 	if err := a.readTar(tar.NewReader(cr), cr); err != nil {
 		return nil, err
 	}
@@ -82,6 +82,8 @@ type archive struct {
 	// files and dirs hold lower-cased paths, for duplicates and clashes.
 	files, dirs map[string]bool
 	count       int
+	// alloc is what member data may still allocate, from the total cap.
+	alloc int64
 }
 
 // readTar reads every entry of tr; cr is the stream below tr.
@@ -99,9 +101,15 @@ func (a *archive) readTar(tr *tar.Reader, cr *capReader) error {
 		if a.count++; a.count > MaxMembers {
 			return ruleError(ErrTooManyMembers, "more than %d entries", MaxMembers)
 		}
-		rel, err := a.checkEntry(h)
+		rel, dir, err := a.checkEntry(h)
 		if err != nil {
 			return err
+		}
+		if dir {
+			if h.Size != 0 {
+				return ruleError(ErrMalformed, "directory %q has data", short(h.Name))
+			}
+			continue
 		}
 		ceiling, isMeta := int64(MaxPayloadSize), false
 		if c := MetadataCeiling(rel); c > 0 {
@@ -110,9 +118,12 @@ func (a *archive) readTar(tr *tar.Reader, cr *capReader) error {
 		if h.Size > ceiling {
 			return ruleError(ErrMemberTooLarge, "%q is %d bytes, cap %d", short(h.Name), h.Size, ceiling)
 		}
-		if h.Size > cr.room {
+		// Allocations are charged against the cap too, so no header can make
+		// the reader allocate more than MaxTotal in all.
+		if h.Size > cr.room || h.Size > a.alloc {
 			return ruleError(ErrTotalTooLarge, "%q passes the total cap", short(h.Name))
 		}
+		a.alloc -= h.Size
 		data := make([]byte, h.Size)
 		if _, err := io.ReadFull(tr, data); err != nil {
 			return malformed("tar member "+strconv.Quote(short(h.Name)), err)
@@ -125,46 +136,72 @@ func (a *archive) readTar(tr *tar.Reader, cr *capReader) error {
 	}
 }
 
-// checkEntry applies the type and path rules to h and returns its path below
-// the root.
-func (a *archive) checkEntry(h *tar.Header) (string, error) {
+// checkEntry applies the type and path rules to h. It returns the path below
+// the root, empty for the root directory, and whether h is a directory.
+func (a *archive) checkEntry(h *tar.Header) (string, bool, error) {
+	// Go reports a PAX sparse member as regular, with its logical size.
+	for k := range h.PAXRecords {
+		if strings.HasPrefix(k, "GNU.sparse.") {
+			return "", false, ruleError(ErrNotRegular, "%q is a sparse file", short(h.Name))
+		}
+	}
+	dir := false
 	switch h.Typeflag {
 	case tar.TypeReg:
+	case tar.TypeDir:
+		dir = true
 	case tar.TypeSymlink, tar.TypeLink:
-		return "", ruleError(ErrLink, "%q", short(h.Name))
+		return "", false, ruleError(ErrLink, "%q", short(h.Name))
 	default:
-		return "", ruleError(ErrNotRegular, "%q has type %q", short(h.Name), h.Typeflag)
+		return "", false, ruleError(ErrNotRegular, "%q has type %q", short(h.Name), h.Typeflag)
 	}
 	name := h.Name
-	if path.IsAbs(name) || path.Clean(name) != name || name == ".." || strings.HasPrefix(name, "../") {
-		return "", ruleError(ErrUnsafePath, "%q", short(name))
+	if dir {
+		name = strings.TrimSuffix(name, "/")
+	}
+	// Bounded first: the prefix loop below costs the square of the length.
+	if len(name) > MaxPathLength || strings.Count(name, "/") >= MaxPathComponents {
+		return "", false, ruleError(ErrPathTooLong, "%q: over %d bytes or %d components", short(name), MaxPathLength, MaxPathComponents)
+	}
+	if name == "" || path.IsAbs(name) || path.Clean(name) != name || name == ".." || strings.HasPrefix(name, "../") {
+		return "", false, ruleError(ErrUnsafePath, "%q", short(name))
 	}
 	root, rel, ok := strings.Cut(name, "/")
-	if !ok || root == "." {
-		return "", ruleError(ErrSecondRoot, "%q is not below a root", short(name))
+	if (!ok && !dir) || root == "." {
+		return "", false, ruleError(ErrSecondRoot, "%q is not below a root", short(name))
 	}
 	if a.root == "" {
 		a.root = root
 	} else if root != a.root {
-		return "", ruleError(ErrSecondRoot, "%q is outside %q", short(name), short(a.root))
+		return "", false, ruleError(ErrSecondRoot, "%q is outside %q", short(name), short(a.root))
+	}
+	if rel == "" {
+		return "", true, nil // the root directory itself
 	}
 	key := strings.ToLower(rel)
 	if a.files[key] {
-		return "", ruleError(ErrDuplicate, "%q", short(name))
+		if dir {
+			return "", false, ruleError(ErrPathClash, "%q is also a file", short(name))
+		}
+		return "", false, ruleError(ErrDuplicate, "%q", short(name))
 	}
-	if a.dirs[key] {
-		return "", ruleError(ErrPathClash, "%q is also a directory", short(name))
+	if a.dirs[key] && !dir {
+		return "", false, ruleError(ErrPathClash, "%q is also a directory", short(name))
 	}
 	for i := range len(key) {
 		if key[i] == '/' {
 			if a.files[key[:i]] {
-				return "", ruleError(ErrPathClash, "%q is below a file", short(name))
+				return "", false, ruleError(ErrPathClash, "%q is below a file", short(name))
 			}
 			a.dirs[key[:i]] = true
 		}
 	}
-	a.files[key] = true
-	return rel, nil
+	if dir {
+		a.dirs[key] = true
+	} else {
+		a.files[key] = true
+	}
+	return rel, dir, nil
 }
 
 // drainPadding reads the rest of the gzip stream after the tar end: zero

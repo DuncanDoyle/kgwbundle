@@ -16,7 +16,7 @@ type Record struct {
 	// Records that are not ok claim no member and are consistent.
 	Consistent bool
 	// Truncated means the writer cut the item: its member ends with the
-	// truncation line, or its reason says so.
+	// truncation line, or its reason starts with "truncated: ".
 	Truncated bool
 }
 
@@ -39,6 +39,7 @@ type Bundle struct {
 	records   map[string][]Record
 	committed map[string]int
 	unlisted  []string
+	redacted  map[string]RedactedFile
 }
 
 // newBundle decodes the metadata of a and reconciles its manifest items with
@@ -55,13 +56,13 @@ func newBundle(a archive) (*Bundle, error) {
 		records: map[string][]Record{}, committed: map[string]int{},
 	}
 	rd, ok := a.meta[RedactionsFile]
-	b.meta[RedactionsFile] = redactionsState(rd, ok)
+	b.meta[RedactionsFile], b.redacted = redactionsState(rd, ok)
 	for _, name := range []string{ErrorsFile, RunLogFile} {
 		d, ok := a.meta[name]
 		b.meta[name] = textState(d, ok)
 	}
 	for _, it := range m.Items {
-		r := Record{Item: it, Consistent: true, Truncated: strings.HasPrefix(it.Reason, "truncated")}
+		r := Record{Item: it, Consistent: true, Truncated: strings.HasPrefix(it.Reason, truncatedReason)}
 		if it.Status == ItemOK {
 			_, taken := b.committed[it.Path]
 			data, has := a.payload[it.Path]
@@ -81,6 +82,13 @@ func newBundle(a archive) (*Bundle, error) {
 	}
 	slices.Sort(b.unlisted)
 	return b, nil
+}
+
+// Redacted returns the redactions.json entry of path, and false when the
+// file is not listed or redactions.json is missing or invalid.
+func (b *Bundle) Redacted(path string) (RedactedFile, bool) {
+	f, ok := b.redacted[path]
+	return f, ok
 }
 
 // Root returns the archive's root directory name.

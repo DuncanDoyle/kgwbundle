@@ -32,6 +32,40 @@ func TestHostileArchives(t *testing.T) {
 		}
 		return tgz(t, es...)
 	}()
+	// sparse is twelve 64Mi sparse members of one physical byte each, built by
+	// hand since tar.Writer refuses sparse headers: 768Mi logical, 128Mi cap.
+	sparse := func(member func(i int) []byte) []byte {
+		var raw []byte
+		for i := range 12 {
+			raw = append(raw, member(i)...)
+		}
+		return gz(t, append(raw, valid...))
+	}
+	paxSparse := func(i int, kv ...string) []byte {
+		recs := paxRecords(kv...)
+		b := append(rawHeader(fmt.Sprintf("%s/PaxHeaders/s%d", testRoot, i), tar.TypeXHeader, int64(len(recs)), false, nil), padBlock(recs)...)
+		return b
+	}
+	sparse01 := sparse(func(i int) []byte {
+		b := paxSparse(i, "GNU.sparse.size", "67108864", "GNU.sparse.numblocks", "1", "GNU.sparse.map", "67108863,1")
+		b = append(b, rawHeader(fmt.Sprintf("%s/s%d", testRoot, i), tar.TypeReg, 1, false, nil)...)
+		return append(b, padBlock([]byte("x"))...)
+	})
+	sparse10 := sparse(func(i int) []byte {
+		name := fmt.Sprintf("%s/s%d", testRoot, i)
+		b := paxSparse(i, "GNU.sparse.major", "1", "GNU.sparse.minor", "0", "GNU.sparse.name", name, "GNU.sparse.realsize", "67108864")
+		data := append(padBlock([]byte("1\n67108863\n1\n")), 'x')
+		b = append(b, rawHeader(name, tar.TypeReg, int64(len(data)), false, nil)...)
+		return append(b, padBlock(data)...)
+	})
+	sparseOld := sparse(func(i int) []byte {
+		b := rawHeader(fmt.Sprintf("%s/s%d", testRoot, i), tar.TypeGNUSparse, 1, true, func(blk []byte) {
+			copy(blk[386:398], fmt.Sprintf("%011o\x00", 67108863))
+			copy(blk[398:410], fmt.Sprintf("%011o\x00", 1))
+			copy(blk[483:495], fmt.Sprintf("%011o\x00", 67108864))
+		})
+		return append(b, padBlock([]byte("x"))...)
+	})
 	cases := []struct {
 		name string
 		data []byte
@@ -40,7 +74,14 @@ func TestHostileArchives(t *testing.T) {
 	}{
 		{"symlink", with(entry{name: testRoot + "/l", typ: tar.TypeSymlink, link: "/etc/passwd"}), ReadOptions{}, ErrLink},
 		{"hardlink", with(entry{name: testRoot + "/l", typ: tar.TypeLink, link: testRoot + "/manifest.json"}), ReadOptions{}, ErrLink},
-		{"directory", with(entry{name: testRoot + "/d/", typ: tar.TypeDir}), ReadOptions{}, ErrNotRegular},
+		{"PAX sparse 0.1", sparse01, ReadOptions{MaxTotal: 128 << 20}, ErrNotRegular},
+		{"PAX sparse 1.0", sparse10, ReadOptions{MaxTotal: 128 << 20}, ErrNotRegular},
+		{"old GNU sparse", sparseOld, ReadOptions{MaxTotal: 128 << 20}, ErrNotRegular},
+		{"path too long", with(file(strings.Repeat("a", MaxPathLength), []byte("x"))), ReadOptions{}, ErrPathTooLong},
+		{"too many components", with(file(strings.Repeat("a/", MaxPathComponents)+"x", []byte("x"))), ReadOptions{}, ErrPathTooLong},
+		{"directory below a file", with(file("a", []byte("x")), entry{name: testRoot + "/a/", typ: tar.TypeDir}), ReadOptions{}, ErrPathClash},
+		{"file at a directory", with(entry{name: testRoot + "/A/", typ: tar.TypeDir}, file("a", []byte("x"))), ReadOptions{}, ErrPathClash},
+		{"directory with data", gz(t, append(append(rawHeader(testRoot+"/d/", tar.TypeDir, 1, false, nil), padBlock([]byte("x"))...), valid...)), ReadOptions{}, ErrMalformed},
 		{"fifo", with(entry{name: testRoot + "/f", typ: tar.TypeFifo}), ReadOptions{}, ErrNotRegular},
 		{"global header", with(entry{name: "g", typ: tar.TypeXGlobalHeader}), ReadOptions{}, ErrNotRegular},
 		{"dot dot", with(entry{name: testRoot + "/../etc/passwd", data: []byte("x")}), ReadOptions{}, ErrUnsafePath},
@@ -80,6 +121,33 @@ func TestHostileArchives(t *testing.T) {
 	}
 	if n := len(zeroBomb); n > 64<<10 {
 		t.Errorf("gzip bomb is %d bytes compressed", n)
+	}
+}
+
+// TestPathLimits accepts a path at both limits.
+func TestPathLimits(t *testing.T) {
+	long := testRoot + "/" + strings.Repeat("a", MaxPathLength-len(testRoot)-1)
+	deep := strings.Repeat("d/", MaxPathComponents-2) + "x"
+	b := mustRead(t, tgz(t, append([]entry{{name: long, data: []byte("x")}, file(deep, []byte("x"))}, metadata(t, Manifest{FormatVersion: 1})...)...))
+	if n := len(b.Unlisted()); n != 2 {
+		t.Errorf("unlisted = %d", n)
+	}
+}
+
+// TestDirectoryEntries reads a tar czf style archive: a directory entry
+// before its files, counted as members.
+func TestDirectoryEntries(t *testing.T) {
+	m := Manifest{FormatVersion: 1, Items: []Item{{Path: "proxies/gw/a.log", Size: 1, Status: ItemOK}}}
+	es := []entry{
+		{name: testRoot + "/", typ: tar.TypeDir},
+		{name: testRoot + "/proxies/", typ: tar.TypeDir},
+		{name: testRoot + "/proxies/gw/", typ: tar.TypeDir},
+		file("proxies/gw/a.log", []byte("x")),
+		{name: testRoot + "/empty/", typ: tar.TypeDir},
+	}
+	b := mustRead(t, tgz(t, append(es, metadata(t, m)...)...))
+	if _, _, ok := b.Committed("proxies/gw/a.log"); !ok || len(b.Unlisted()) != 0 || b.Root() != testRoot {
+		t.Errorf("committed %v, unlisted %v, root %q", ok, b.Unlisted(), b.Root())
 	}
 }
 
@@ -158,10 +226,16 @@ func TestMemberCount(t *testing.T) {
 	if testing.Short() {
 		t.Skip("writes 200 001 members")
 	}
-	build := func(payload int) []byte {
+	// build writes payload files, after dir directory entries.
+	build := func(payload, dir int) []byte {
 		var b bytes.Buffer
 		zw, _ := gzip.NewWriterLevel(&b, gzip.BestSpeed)
 		tw := tar.NewWriter(zw)
+		for i := range dir {
+			if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: fmt.Sprintf("%s/d%d/", testRoot, i), Mode: 0o755}); err != nil {
+				t.Fatal(err)
+			}
+		}
 		for i := range payload {
 			h := &tar.Header{Typeflag: tar.TypeReg, Name: fmt.Sprintf("%s/p/%06d", testRoot, i), Mode: 0o644}
 			// Every 100th member gets an extended header, which must not count.
@@ -182,16 +256,19 @@ func TestMemberCount(t *testing.T) {
 		return b.Bytes()
 	}
 	opts := ReadOptions{MaxTotal: 1 << 30}
-	b, err := Read(bytes.NewReader(build(MaxPayloadMembers)), opts)
+	b, err := Read(bytes.NewReader(build(MaxPayloadMembers, 0)), opts)
 	if err != nil {
 		t.Fatalf("%d payload members: %v", MaxPayloadMembers, err)
 	}
 	if n := len(b.Unlisted()); n != MaxPayloadMembers {
 		t.Errorf("payload members = %d", n)
 	}
-	_, err = Read(bytes.NewReader(build(MaxPayloadMembers+1)), opts)
+	_, err = Read(bytes.NewReader(build(MaxPayloadMembers+1, 0)), opts)
 	wantErr(t, err, ErrTooManyMembers)
 	if err != nil && !strings.Contains(err.Error(), "200000") {
 		t.Errorf("error does not name the limit: %v", err)
 	}
+	// A directory entry counts as a member.
+	_, err = Read(bytes.NewReader(build(MaxPayloadMembers, 1)), opts)
+	wantErr(t, err, ErrTooManyMembers)
 }

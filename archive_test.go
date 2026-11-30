@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"testing"
 	"time"
@@ -60,6 +61,51 @@ func writeEntries(t testing.TB, tw *tar.Writer, entries []entry) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// rawHeader builds a 512-byte header block by hand, for entries tar.Writer
+// refuses to write. gnu selects the old GNU magic; set edits the block.
+func rawHeader(name string, typ byte, size int64, gnu bool, set func(blk []byte)) []byte {
+	blk := make([]byte, 512)
+	copy(blk[0:100], name)
+	copy(blk[100:108], "0000644\x00")
+	copy(blk[108:116], "0000000\x00")
+	copy(blk[116:124], "0000000\x00")
+	copy(blk[124:136], fmt.Sprintf("%011o\x00", size))
+	copy(blk[136:148], "00000000000\x00")
+	blk[156] = typ
+	if gnu {
+		copy(blk[257:265], "ustar  \x00")
+	} else {
+		copy(blk[257:265], "ustar\x0000")
+	}
+	if set != nil {
+		set(blk)
+	}
+	copy(blk[148:156], "        ")
+	var sum int64
+	for _, b := range blk {
+		sum += int64(b)
+	}
+	copy(blk[148:156], fmt.Sprintf("%06o\x00 ", sum))
+	return blk
+}
+
+// padBlock pads b to a multiple of 512 bytes.
+func padBlock(b []byte) []byte { return append(b, make([]byte, (512-len(b)%512)%512)...) }
+
+// paxRecords encodes key, value pairs as PAX records, in order.
+func paxRecords(kv ...string) []byte {
+	var b []byte
+	for i := 0; i+1 < len(kv); i += 2 {
+		rec := " " + kv[i] + "=" + kv[i+1] + "\n"
+		n := len(rec) + 1
+		for len(fmt.Sprint(n))+len(rec) != n {
+			n++
+		}
+		b = append(b, fmt.Sprintf("%d%s", n, rec)...)
+	}
+	return b
 }
 
 // gz compresses raw as one gzip stream.
