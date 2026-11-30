@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"unicode/utf8"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -14,9 +15,8 @@ type DecodeLimits struct {
 	// and sequences (YAML), counting the outermost as 1.
 	MaxDepth int
 	// MaxNodes caps the nodes of a document: JSON objects, arrays, keys and
-	// values, or YAML nodes. Both helpers check it before they allocate, so
-	// it bounds memory: the measured peak heap of a decode into an any is up
-	// to about 135 bytes per JSON node and 280 bytes per YAML node (README).
+	// values, or YAML nodes. Both helpers check it before they allocate. The
+	// README lists the sampled peak heap per tested shape.
 	MaxNodes int64
 	// MaxAliases caps the alias nodes of a YAML document; zero refuses
 	// anchors too. JSON ignores it.
@@ -34,15 +34,15 @@ const defaultMappingKeys = 1024
 
 var (
 	// DefaultJSONLimits are the payload limits of JSON items (content type
-	// "json"), up to MaxPayloadSize. The node budget keeps the peak heap of
-	// one decode into an any under 256Mi (README). Config dumps are not
-	// decoded with them: see DumpEvidence.
+	// "json"), up to MaxPayloadSize. The tested shapes peak at up to 206Mi of
+	// heap at this node budget (README). Config dumps are not decoded with
+	// them: see DumpEvidence.
 	DefaultJSONLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 1536 << 10, MaxBytes: MaxPayloadSize}
 	// DefaultYAMLLimits are the payload limits of YAML objects (content type
 	// "object"), which the writer caps at 16Mi and checks with CheckYAML
 	// before it commits one. Kubernetes objects need no anchors or aliases.
-	// The 1Mi node budget keeps one decode into an any under 300Mi of peak
-	// heap (279Mi measured) and admits writer Pod lists up to about 11.7Mi (README).
+	// At the 1Mi node budget the tested shapes peak at up to about 300Mi of
+	// heap, and writer Pod lists up to about 11.7Mi fit (README).
 	DefaultYAMLLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 1 << 20, MaxMappingKeys: defaultMappingKeys, MaxBytes: 16 << 20}
 	// DefaultDumpLimits are the structural limits DumpEvidence checks on a
 	// config dump before any parser sees it.
@@ -99,7 +99,7 @@ func checkBytes(data []byte, l DecodeLimits) error {
 }
 
 // DecodeJSON decodes data into v, like json.Unmarshal, after checking its
-// size, depth and node count against l.
+// size, UTF-8 validity, depth and node count against l.
 func DecodeJSON(data []byte, v any, l DecodeLimits) error {
 	if err := checkBytes(data, l); err != nil {
 		return err
@@ -110,9 +110,9 @@ func DecodeJSON(data []byte, v any, l DecodeLimits) error {
 	return json.Unmarshal(data, v)
 }
 
-// ScanJSON checks the size, depth and node count of data against l without
-// decoding it or allocating, as DecodeJSON does before it decodes. It does
-// not check the syntax.
+// ScanJSON checks the size, UTF-8 validity, depth and node count of data
+// against l without decoding it or allocating, as DecodeJSON does before it
+// decodes. It does not check the syntax.
 func ScanJSON(data []byte, l DecodeLimits) error {
 	if err := checkBytes(data, l); err != nil {
 		return err
@@ -120,10 +120,14 @@ func ScanJSON(data []byte, l DecodeLimits) error {
 	return scanJSON(data, l)
 }
 
-// scanJSON checks the depth and node count of data without allocating: it
-// counts containers, strings and the first byte of each other scalar. Syntax
-// is left to json.Unmarshal.
+// scanJSON checks the UTF-8 validity, depth and node count of data without
+// allocating: it counts containers, strings and the first byte of each other
+// scalar. Syntax is left to json.Unmarshal.
 func scanJSON(data []byte, l DecodeLimits) error {
+	// The decoder grows each invalid byte to a three-byte rune; writers emit valid UTF-8.
+	if !utf8.Valid(data) {
+		return ruleError(ErrNotUTF8, "invalid UTF-8")
+	}
 	var depth int
 	var nodes int64
 	inStr, esc, inLit := false, false, false

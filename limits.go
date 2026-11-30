@@ -113,6 +113,9 @@ var (
 	ErrTooManyNodes = errors.New("too many nodes")
 	// ErrAliases means a YAML document has too many aliases, or a recursive one.
 	ErrAliases = errors.New("too many YAML aliases")
+	// ErrNotUTF8 means a JSON document is not valid UTF-8; the decoder would
+	// replace each invalid byte with a three-byte rune.
+	ErrNotUTF8 = errors.New("JSON not valid UTF-8")
 )
 
 // FormatTooNewError is the error for a manifest format newer than

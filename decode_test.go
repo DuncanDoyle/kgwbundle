@@ -87,6 +87,26 @@ func TestDecodeJSONMemory(t *testing.T) {
 	wantErr(t, err, ErrTooManyNodes)
 }
 
+// TestDecodeJSONInvalidUTF8 refuses a near-64Mi string of invalid UTF-8
+// before decoding it: the decoder would grow each byte to a three-byte rune.
+func TestDecodeJSONInvalidUTF8(t *testing.T) {
+	data := make([]byte, MaxPayloadSize)
+	for i := range data {
+		data[i] = 0xff
+	}
+	data[0], data[len(data)-1] = '"', '"'
+	var x any
+	var err error
+	if a := allocated(func() { err = DecodeJSON(data, &x, DefaultJSONLimits) }); a > 1<<20 {
+		t.Errorf("allocated %d bytes before refusing", a)
+	}
+	wantErr(t, err, ErrNotUTF8)
+	wantErr(t, ScanJSON([]byte(`{"a":"x`+"\xc3"+`"}`), DefaultDumpLimits), ErrNotUTF8)
+	if err := DecodeJSON([]byte(`{"a":"é\ud800"}`), &x, DefaultJSONLimits); err != nil {
+		t.Errorf("valid UTF-8 with an escaped surrogate: %v", err)
+	}
+}
+
 func TestDecodeYAML(t *testing.T) {
 	var v struct {
 		Kind  string   `yaml:"kind"`
