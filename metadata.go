@@ -20,38 +20,48 @@ const truncatedReason = "truncated: "
 type MetaState struct {
 	// Present means the archive has the file at its root.
 	Present bool
-	// Valid means the file decodes: JSON for manifest.json and
-	// redactions.json, UTF-8 text for errors.txt and run.log.
+	// Valid means the file decodes: JSON for manifest.json, JSON of the
+	// footer's structure for redactions.json, UTF-8 text for errors.txt and
+	// run.log.
 	Valid bool
 	// Clipped means the writer cut the file to its cap: a truncated manifest
-	// or one with omitted entries, redactions.json with omitted files, or a
-	// text file ending with the truncation line.
+	// or one with omitted entries, redactions.json with omitted files,
+	// errors.txt with a truncation line anywhere (the writer appends its
+	// grant lines after it), or run.log ending with the truncation line.
 	Clipped bool
 }
 
-// manifestEnvelope is the JSON envelope of manifest.json.
+// manifestEnvelope is the JSON envelope of manifest.json. The item stays raw
+// until its format version is known.
 type manifestEnvelope struct {
-	SchemaVersion string    `json:"schemaVersion"`
-	Kind          string    `json:"kind"`
-	Item          *Manifest `json:"item"`
+	SchemaVersion string          `json:"schemaVersion"`
+	Kind          string          `json:"kind"`
+	Item          json.RawMessage `json:"item"`
+}
+
+// formatProbe reads only the format version of a manifest item.
+type formatProbe struct {
+	FormatVersion int `json:"formatVersion"`
+}
+
+// Finding is one rule and location that hit in a file, from redactions.json.
+type Finding struct {
+	Rule     string `json:"rule"`
+	Location string `json:"location"`
+	Count    int    `json:"count"`
 }
 
 // RedactedFile is one file's entry in redactions.json.
 type RedactedFile struct {
-	Path string `json:"path"`
-	// Findings are the file's findings, undecoded.
-	Findings []json.RawMessage `json:"findings"`
+	Path     string    `json:"path"`
+	Findings []Finding `json:"findings"`
 	// FindingsOmitted counts findings the writer left out for this file.
 	FindingsOmitted int `json:"findingsOmitted,omitempty"`
 }
 
-// redactionsFile is redactions.json.
-type redactionsFile struct {
-	Files        []RedactedFile `json:"files"`
-	FilesOmitted int            `json:"filesOmitted"`
-}
-
-// decodeManifest decodes manifest.json and checks its kind and format.
+// decodeManifest decodes manifest.json and checks its kind and format. It
+// reads the format version before the other fields, so a newer format whose
+// fields changed still reports its version.
 func decodeManifest(data []byte, ok bool) (Manifest, MetaState, error) {
 	if !ok {
 		return Manifest{}, MetaState{}, ruleError(ErrMissingManifest, "no %s at the root", ManifestFile)
@@ -61,17 +71,27 @@ func decodeManifest(data []byte, ok bool) (Manifest, MetaState, error) {
 		// A decode limit error keeps its own rule as well.
 		return Manifest{}, MetaState{}, ruleError(ErrInvalidManifest, "%w", err)
 	}
-	switch {
-	case env.Kind != ManifestKind:
+	if env.Kind != ManifestKind {
 		return Manifest{}, MetaState{}, ruleError(ErrInvalidManifest, "kind %q, want %s", env.Kind, ManifestKind)
-	case env.Item == nil:
-		return Manifest{}, MetaState{}, ruleError(ErrInvalidManifest, "no item")
-	case env.Item.FormatVersion < 0:
-		return Manifest{}, MetaState{}, ruleError(ErrInvalidManifest, "format %d", env.Item.FormatVersion)
-	case env.Item.FormatVersion > FormatVersion:
-		return Manifest{}, MetaState{}, &FormatTooNewError{Version: env.Item.FormatVersion}
 	}
-	m := *env.Item
+	if len(env.Item) == 0 || bytes.Equal(env.Item, []byte("null")) {
+		return Manifest{}, MetaState{}, ruleError(ErrInvalidManifest, "no item")
+	}
+	// The whole file passed the limits above, so these decodes are bounded.
+	var p formatProbe
+	if err := json.Unmarshal(env.Item, &p); err != nil {
+		return Manifest{}, MetaState{}, ruleError(ErrInvalidManifest, "formatVersion: %v", err)
+	}
+	switch {
+	case p.FormatVersion < 0:
+		return Manifest{}, MetaState{}, ruleError(ErrInvalidManifest, "format %d", p.FormatVersion)
+	case p.FormatVersion > FormatVersion:
+		return Manifest{}, MetaState{}, &FormatTooNewError{Version: p.FormatVersion}
+	}
+	var m Manifest
+	if err := json.Unmarshal(env.Item, &m); err != nil {
+		return Manifest{}, MetaState{}, ruleError(ErrInvalidManifest, "%s: %v", ManifestFile, err)
+	}
 	s := m.Scope
 	clipped := m.Truncated || m.ItemsOmitted > 0 || m.ReplicasOmitted > 0 || m.CollectorsOmitted > 0 ||
 		s.InstallsOmitted > 0 || s.WorkloadNamespacesOmitted > 0
@@ -81,30 +101,87 @@ func decodeManifest(data []byte, ok bool) (Manifest, MetaState, error) {
 	return m, MetaState{Present: true, Valid: true, Clipped: clipped}, nil
 }
 
-// redactionsState checks redactions.json and returns its files by path. It is
-// clipped when the writer cut whole files; a file's own findingsOmitted stays
-// with that file.
-func redactionsState(data []byte, ok bool) (MetaState, map[string]RedactedFile) {
+// rawFinding and rawFile decode one redactions.json entry with every
+// required field checked for presence.
+type rawFinding struct {
+	Rule     *string `json:"rule"`
+	Location *string `json:"location"`
+	Count    *int    `json:"count"`
+}
+
+type rawFile struct {
+	Path            *string        `json:"path"`
+	Findings        *[]*rawFinding `json:"findings"`
+	FindingsOmitted *int           `json:"findingsOmitted"`
+}
+
+// redactionsState checks redactions.json and returns its well-formed file
+// entries by path, and the paths whose entry is malformed or listed twice.
+// It is invalid when it does not decode or an entry names no path, since
+// such an entry could be any file's. It is clipped when the writer cut whole
+// files; a file's own findingsOmitted stays with that file.
+func redactionsState(data []byte, ok bool) (MetaState, map[string]RedactedFile, map[string]bool) {
 	if !ok {
-		return MetaState{}, nil
+		return MetaState{}, nil, nil
 	}
-	var r redactionsFile
-	if decodeMeta(RedactionsFile, data, &r) != nil {
-		return MetaState{Present: true}, nil
+	var r struct {
+		Files        *[]json.RawMessage `json:"files"`
+		FilesOmitted *int               `json:"filesOmitted"`
 	}
-	files := make(map[string]RedactedFile, len(r.Files))
-	for _, f := range r.Files {
-		files[f.Path] = f
+	if decodeMeta(RedactionsFile, data, &r) != nil || r.Files == nil || r.FilesOmitted == nil || *r.FilesOmitted < 0 {
+		return MetaState{Present: true}, nil, nil
 	}
-	return MetaState{Present: true, Valid: true, Clipped: r.FilesOmitted > 0}, files
+	files := make(map[string]RedactedFile, len(*r.Files))
+	bad := map[string]bool{}
+	for _, raw := range *r.Files {
+		var p struct {
+			Path *string `json:"path"`
+		}
+		if json.Unmarshal(raw, &p) != nil || p.Path == nil || *p.Path == "" {
+			return MetaState{Present: true}, nil, nil
+		}
+		path := *p.Path
+		f, valid := decodeRedactedFile(raw)
+		if _, dup := files[path]; dup || bad[path] || !valid {
+			bad[path] = true
+			delete(files, path)
+			continue
+		}
+		files[path] = f
+	}
+	return MetaState{Present: true, Valid: true, Clipped: *r.FilesOmitted > 0}, files, bad
+}
+
+// decodeRedactedFile decodes one entry, and false when a required field is
+// missing, null or out of range.
+func decodeRedactedFile(raw []byte) (RedactedFile, bool) {
+	var e rawFile
+	if json.Unmarshal(raw, &e) != nil || e.Findings == nil || (e.FindingsOmitted != nil && *e.FindingsOmitted < 0) {
+		return RedactedFile{}, false
+	}
+	f := RedactedFile{Path: *e.Path, Findings: make([]Finding, 0, len(*e.Findings))}
+	if e.FindingsOmitted != nil {
+		f.FindingsOmitted = *e.FindingsOmitted
+	}
+	for _, fd := range *e.Findings {
+		if fd == nil || fd.Rule == nil || *fd.Rule == "" || fd.Location == nil || fd.Count == nil || *fd.Count < 1 {
+			return RedactedFile{}, false
+		}
+		f.Findings = append(f.Findings, Finding{Rule: *fd.Rule, Location: *fd.Location, Count: *fd.Count})
+	}
+	return f, true
 }
 
 // textState checks errors.txt or run.log.
-func textState(data []byte, ok bool) MetaState {
+func textState(name string, data []byte, ok bool) MetaState {
 	if !ok {
 		return MetaState{}
 	}
-	return MetaState{Present: true, Valid: utf8.Valid(data), Clipped: endsTruncated(data)}
+	clipped := endsTruncated(data)
+	if name == ErrorsFile {
+		clipped = hasTruncationLine(data)
+	}
+	return MetaState{Present: true, Valid: utf8.Valid(data), Clipped: clipped}
 }
 
 // endsTruncated reports whether data ends with the writer's truncation line.
@@ -115,4 +192,16 @@ func endsTruncated(data []byte) bool {
 	}
 	last := body[bytes.LastIndexByte(body, '\n')+1:]
 	return bytes.HasPrefix(last, []byte(TruncationPrefix))
+}
+
+// hasTruncationLine reports whether any line of data is the writer's
+// truncation line.
+func hasTruncationLine(data []byte) bool {
+	for line := range bytes.Lines(data) {
+		line = bytes.TrimSuffix(line, []byte("\n"))
+		if bytes.HasPrefix(line, []byte(TruncationPrefix)) && bytes.HasSuffix(line, []byte("]")) {
+			return true
+		}
+	}
+	return false
 }

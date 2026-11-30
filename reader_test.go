@@ -140,17 +140,25 @@ func TestMetadata(t *testing.T) {
 			t.Error("manifest truncated not reported")
 		}
 	})
+	t.Run("errors clipped before its grant lines", func(t *testing.T) {
+		// The writer appends grant lines after the truncation line.
+		errs := "a: failed\n[kgwctl: truncated: size cap]\ngrant: get pods/log in namespace ns: see a Role\n"
+		b := mustRead(t, tgz(t, file(ManifestFile, manifestJSON(t, m)), file(ErrorsFile, []byte(errs))))
+		if s := b.Metadata(ErrorsFile); s != (MetaState{Present: true, Valid: true, Clipped: true}) {
+			t.Errorf("errors.txt = %+v", s)
+		}
+	})
 	t.Run("findings cut", func(t *testing.T) {
 		// A per-file count stays with that file; it does not clip the footer.
 		b := mustRead(t, tgz(t,
 			file(ManifestFile, manifestJSON(t, m)),
-			file(RedactionsFile, []byte(`{"files": [{"path":"a","findings":[{"rule":"r"}],"findingsOmitted":2}], "filesOmitted": 0}`)),
+			file(RedactionsFile, []byte(`{"files": [{"path":"a","findings":[{"rule":"r","location":"l","count":3}],"findingsOmitted":2}], "filesOmitted": 0}`)),
 		))
 		if s := b.Metadata(RedactionsFile); s != (MetaState{Present: true, Valid: true}) {
 			t.Errorf("redactions = %+v", s)
 		}
 		f, ok := b.Redacted("a")
-		if !ok || f.FindingsOmitted != 2 || len(f.Findings) != 1 || string(f.Findings[0]) != `{"rule":"r"}` {
+		if !ok || f.FindingsOmitted != 2 || len(f.Findings) != 1 || f.Findings[0] != (Finding{Rule: "r", Location: "l", Count: 3}) {
 			t.Errorf("Redacted(a) = %+v %v", f, ok)
 		}
 		if _, ok := b.Redacted("b"); ok {
@@ -221,16 +229,25 @@ func TestLegacyBundle(t *testing.T) {
 	}
 }
 
-// TestNoDiskWrites reads an archive with an empty temporary directory and
-// checks that it stays empty.
+// TestNoDiskWrites reads an archive, and every hostile archive, with an
+// empty temporary and working directory, and checks that both stay empty.
 func TestNoDiskWrites(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("TMPDIR", dir)
+	tmp, cwd := t.TempDir(), t.TempDir()
+	cases := hostileCases(t)
+	t.Setenv("TMPDIR", tmp)
+	t.Chdir(cwd)
 	data := tgz(t, append([]entry{file("a.txt", bytes.Repeat([]byte("a"), 1<<20))}, metadata(t, Manifest{FormatVersion: 1})...)...)
 	if _, err := Read(bytes.NewReader(data), ReadOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if des, _ := os.ReadDir(dir); len(des) != 0 {
-		t.Errorf("Read wrote %d files", len(des))
+	for _, tc := range cases {
+		if _, err := Read(bytes.NewReader(tc.data), tc.opts); err == nil {
+			t.Errorf("%s: read", tc.name)
+		}
+	}
+	for _, dir := range []string{tmp, cwd} {
+		if des, _ := os.ReadDir(dir); len(des) != 0 {
+			t.Errorf("Read wrote %d files to %s", len(des), dir)
+		}
 	}
 }

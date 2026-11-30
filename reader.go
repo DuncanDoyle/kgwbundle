@@ -10,6 +10,8 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Read reads a tar.gz bundle from r in memory and checks it against the
@@ -19,7 +21,9 @@ import (
 //
 // Each rule violation returns an error matching one of the Err values of this
 // package, and no Bundle. Payload members stay bytes; only the format
-// metadata is decoded.
+// metadata is decoded. A payload that fails its bounded decode later makes
+// its item unusable as evidence, never the archive unreadable: see
+// DecodeEvidence.
 func Read(r io.Reader, opts ReadOptions) (*Bundle, error) {
 	limit := opts.MaxTotal
 	if limit <= 0 {
@@ -33,7 +37,8 @@ func Read(r io.Reader, opts ReadOptions) (*Bundle, error) {
 	}
 	zr.Multistream(false)
 	cr := &capReader{r: zr, room: limit}
-	a := archive{payload: map[string][]byte{}, meta: map[string][]byte{}, files: map[string]bool{}, dirs: map[string]bool{}, alloc: limit}
+	a := archive{payload: map[string][]byte{}, meta: map[string][]byte{}, files: map[string]bool{},
+		dirs: map[string]bool{}, explicit: map[string]bool{}, alloc: limit}
 	if err := a.readTar(tar.NewReader(cr), cr); err != nil {
 		return nil, err
 	}
@@ -61,6 +66,7 @@ func malformed(where string, err error) error {
 type capReader struct {
 	r    io.Reader
 	room int64
+	read int64 // bytes read so far
 }
 
 func (c *capReader) Read(p []byte) (int, error) {
@@ -68,6 +74,7 @@ func (c *capReader) Read(p []byte) (int, error) {
 		return 0, ErrTotalTooLarge
 	}
 	n, err := c.r.Read(p)
+	c.read += int64(n)
 	if c.room -= int64(n); c.room < 0 {
 		return n, ruleError(ErrTotalTooLarge, "uncompressed size")
 	}
@@ -79,18 +86,30 @@ type archive struct {
 	root    string
 	payload map[string][]byte
 	meta    map[string][]byte
-	// files and dirs hold lower-cased paths, for duplicates and clashes.
-	files, dirs map[string]bool
-	count       int
+	// files, dirs and explicit hold case-folded paths (foldKey): dirs every
+	// parent directory, explicit the directory entries read.
+	files, dirs, explicit map[string]bool
+	rootSeen              bool // the root directory entry was read
+	count                 int
 	// alloc is what member data may still allocate, from the total cap.
 	alloc int64
 }
 
+// blockSize is the tar block size.
+const blockSize = 512
+
 // readTar reads every entry of tr; cr is the stream below tr.
 func (a *archive) readTar(tr *tar.Reader, cr *capReader) error {
+	var pad int64 // padding after the last member's data, which Next skips
 	for {
+		before := cr.read
 		h, err := tr.Next()
 		if err == io.EOF {
+			// Go returns io.EOF after zero, one or two end blocks; the format
+			// requires both.
+			if cr.read-before != pad+2*blockSize {
+				return ruleError(ErrMalformed, "tar: missing end blocks")
+			}
 			return nil
 		}
 		if err != nil {
@@ -109,6 +128,7 @@ func (a *archive) readTar(tr *tar.Reader, cr *capReader) error {
 			if h.Size != 0 {
 				return ruleError(ErrMalformed, "directory %q has data", short(h.Name))
 			}
+			pad = 0
 			continue
 		}
 		ceiling, isMeta := int64(MaxPayloadSize), false
@@ -128,12 +148,39 @@ func (a *archive) readTar(tr *tar.Reader, cr *capReader) error {
 		if _, err := io.ReadFull(tr, data); err != nil {
 			return malformed("tar member "+strconv.Quote(short(h.Name)), err)
 		}
+		pad = (blockSize - h.Size%blockSize) % blockSize
 		if isMeta {
 			a.meta[rel] = data
 		} else {
 			a.payload[rel] = data
 		}
 	}
+}
+
+// foldKey returns s with each rune replaced by the smallest rune of its
+// Unicode simple case folding orbit, so two valid UTF-8 names have the same
+// key exactly when strings.EqualFold reports them equal.
+func foldKey(s string) string {
+	ascii := true
+	for i := range len(s) {
+		if s[i] >= utf8.RuneSelf {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		return strings.ToUpper(s) // in ASCII, the smallest rune of each orbit is the upper case letter
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		m := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			m = min(m, f)
+		}
+		b.WriteRune(m)
+	}
+	return b.String()
 }
 
 // checkEntry applies the type and path rules to h. It returns the path below
@@ -163,6 +210,9 @@ func (a *archive) checkEntry(h *tar.Header) (string, bool, error) {
 	if len(name) > MaxPathLength || strings.Count(name, "/") >= MaxPathComponents {
 		return "", false, ruleError(ErrPathTooLong, "%q: over %d bytes or %d components", short(name), MaxPathLength, MaxPathComponents)
 	}
+	if !utf8.ValidString(name) {
+		return "", false, ruleError(ErrUnsafePath, "%q is not UTF-8", short(name))
+	}
 	if name == "" || path.IsAbs(name) || path.Clean(name) != name || name == ".." || strings.HasPrefix(name, "../") {
 		return "", false, ruleError(ErrUnsafePath, "%q", short(name))
 	}
@@ -176,16 +226,19 @@ func (a *archive) checkEntry(h *tar.Header) (string, bool, error) {
 		return "", false, ruleError(ErrSecondRoot, "%q is outside %q", short(name), short(a.root))
 	}
 	if rel == "" {
+		if a.rootSeen {
+			return "", false, ruleError(ErrDuplicate, "%q", short(name))
+		}
+		a.rootSeen = true
 		return "", true, nil // the root directory itself
 	}
-	key := strings.ToLower(rel)
-	if a.files[key] {
-		if dir {
-			return "", false, ruleError(ErrPathClash, "%q is also a file", short(name))
-		}
+	key := foldKey(rel)
+	switch {
+	case a.files[key] && dir:
+		return "", false, ruleError(ErrPathClash, "%q is also a file", short(name))
+	case a.files[key], a.explicit[key] && dir:
 		return "", false, ruleError(ErrDuplicate, "%q", short(name))
-	}
-	if a.dirs[key] && !dir {
+	case a.dirs[key] && !dir:
 		return "", false, ruleError(ErrPathClash, "%q is also a directory", short(name))
 	}
 	for i := range len(key) {
@@ -197,7 +250,7 @@ func (a *archive) checkEntry(h *tar.Header) (string, bool, error) {
 		}
 	}
 	if dir {
-		a.dirs[key] = true
+		a.dirs[key], a.explicit[key] = true, true
 	} else {
 		a.files[key] = true
 	}

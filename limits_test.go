@@ -90,9 +90,25 @@ func hostileCases(t testing.TB) []hostileCase {
 	if n := len(zeroBomb); n > 64<<10 {
 		t.Errorf("gzip bomb is %d bytes compressed", n)
 	}
+	dir := func(name string) entry { return entry{name: testRoot + "/" + name, typ: tar.TypeDir} }
+	// newer is a newer format that changes the type of a known field.
+	newer := []byte(`{"kind":"BundleManifest","item":{"formatVersion":2,"items":"a changed type"}}`)
+	deep := []byte(`{"kind":"BundleManifest","item":{"formatVersion":1,"x":` + strings.Repeat("[", 200) + strings.Repeat("]", 200) + `}}`)
+	badName := gz(t, append(append(rawHeader(testRoot+"/a\xff", tar.TypeReg, 1, false, nil), padBlock([]byte("x"))...), valid...))
 	return []hostileCase{
 		{"no manifest", tgz(t, file("a", []byte("x"))), ReadOptions{}, ErrMissingManifest},
 		{"newer format", tgz(t, metadata(t, Manifest{FormatVersion: FormatVersion + 1})...), ReadOptions{}, ErrFormatTooNew},
+		{"newer format with a changed field", tgz(t, file(ManifestFile, newer)), ReadOptions{}, ErrFormatTooNew},
+		{"invalid manifest", tgz(t, file(ManifestFile, []byte(`{"kind":"BundleManifest","item":`))), ReadOptions{}, ErrInvalidManifest},
+		{"deep manifest", tgz(t, file(ManifestFile, deep)), ReadOptions{}, ErrDepth},
+		{"no tar end blocks", gz(t, valid[:len(valid)-1024]), ReadOptions{}, ErrMalformed},
+		{"one tar end block", gz(t, valid[:len(valid)-512]), ReadOptions{}, ErrMalformed},
+		{"duplicate directory", with(dir("d/"), dir("d/")), ReadOptions{}, ErrDuplicate},
+		{"case duplicate directory", with(dir("d/"), dir("D/")), ReadOptions{}, ErrDuplicate},
+		{"duplicate root directory", with(entry{name: testRoot + "/", typ: tar.TypeDir}, entry{name: testRoot + "/", typ: tar.TypeDir}), ReadOptions{}, ErrDuplicate},
+		// U+017F (long s) folds to "s" under Unicode simple case folding; ToLower misses it.
+		{"case fold duplicate", with(file("s.txt", []byte("x")), file("ſ.txt", []byte("y"))), ReadOptions{}, ErrDuplicate},
+		{"name not UTF-8", badName, ReadOptions{}, ErrUnsafePath},
 		{"symlink", with(entry{name: testRoot + "/l", typ: tar.TypeSymlink, link: "/etc/passwd"}), ReadOptions{}, ErrLink},
 		{"hardlink", with(entry{name: testRoot + "/l", typ: tar.TypeLink, link: testRoot + "/manifest.json"}), ReadOptions{}, ErrLink},
 		{"PAX sparse 0.1", sparse01, ReadOptions{MaxTotal: 128 << 20}, ErrNotRegular},

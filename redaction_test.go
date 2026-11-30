@@ -43,6 +43,18 @@ func TestUnreliableMessages(t *testing.T) {
 		{"footer missing", obj, "object", 1, nil, true},
 		{"footer invalid", obj, "object", 1, []byte("{"), true},
 		{"finding undecodable", obj, "object", 1, footer(`{"path":"`+obj+`","findings":[7]}`, 0), true},
+		// Malformed or ambiguous entries for a file that records redactions.
+		{"empty findings", obj, "object", 1, footer(`{"path":"`+obj+`","findings":[]}`, 0), true},
+		{"null finding", obj, "object", 1, footer(`{"path":"`+obj+`","findings":[null]}`, 0), true},
+		{"null findings", obj, "object", 1, footer(`{"path":"`+obj+`","findings":null}`, 0), true},
+		{"no findings field", obj, "object", 1, footer(`{"path":"`+obj+`"}`, 0), true},
+		{"finding without location", obj, "object", 1, footer(`{"path":"`+obj+`","findings":[{"rule":"key-name","count":1}]}`, 0), true},
+		{"finding without count", obj, "object", 1, footer(`{"path":"`+obj+`","findings":[{"rule":"key-name","location":"spec.x"}]}`, 0), true},
+		{"counts short of the redactions", obj, "object", 3, footer(hit(obj, "key-name", "spec.x"), 0), true},
+		{"negative findingsOmitted", obj, "object", 1, footer(`{"path":"`+obj+`","findings":[{"rule":"key-name","location":"spec.x","count":1}],"findingsOmitted":-1}`, 0), true},
+		{"duplicate entry hides a hit", obj, "object", 1,
+			footer(hit(obj, "pattern", "status.conditions[].message")+","+hit(obj, "key-name", "spec.x"), 0), true},
+		{"entry without a path", obj, "object", 1, footer(`{"findings":[]},`+hit(obj, "key-name", "spec.x"), 0), true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -40,6 +40,9 @@ type Bundle struct {
 	committed map[string]int
 	unlisted  []string
 	redacted  map[string]RedactedFile
+	// badRedacted are the paths whose redactions.json entry is malformed
+	// or listed twice.
+	badRedacted map[string]bool
 }
 
 // newBundle decodes the metadata of a and reconciles its manifest items with
@@ -56,10 +59,10 @@ func newBundle(a archive) (*Bundle, error) {
 		records: map[string][]Record{}, committed: map[string]int{},
 	}
 	rd, ok := a.meta[RedactionsFile]
-	b.meta[RedactionsFile], b.redacted = redactionsState(rd, ok)
+	b.meta[RedactionsFile], b.redacted, b.badRedacted = redactionsState(rd, ok)
 	for _, name := range []string{ErrorsFile, RunLogFile} {
 		d, ok := a.meta[name]
-		b.meta[name] = textState(d, ok)
+		b.meta[name] = textState(name, d, ok)
 	}
 	for _, it := range m.Items {
 		r := Record{Item: it, Consistent: true, Truncated: strings.HasPrefix(it.Reason, truncatedReason)}
@@ -85,7 +88,8 @@ func newBundle(a archive) (*Bundle, error) {
 }
 
 // Redacted returns the redactions.json entry of path, and false when the
-// file is not listed or redactions.json is missing or invalid.
+// file is not listed, its entry is malformed or listed twice, or
+// redactions.json is missing or invalid.
 func (b *Bundle) Redacted(path string) (RedactedFile, bool) {
 	f, ok := b.redacted[path]
 	return f, ok

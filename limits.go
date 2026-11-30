@@ -55,25 +55,35 @@ type ReadOptions struct {
 	MaxTotal int64
 }
 
-// Errors Read and the decode helpers return, one per rule. Each returned
-// error wraps exactly one of them; match with errors.Is.
+// Errors Read and the decode helpers return, one per rule; match with
+// errors.Is. Each returned error wraps one of them, except that an invalid
+// manifest wraps ErrInvalidManifest and, when a decode limit refused it, that
+// limit's rule too.
+//
+// Member names are compared ignoring case by Unicode simple case folding, as
+// strings.EqualFold does, so "A" and "a", or "s" and U+017F, are the same
+// name. Names are not Unicode-normalized: a composed and a decomposed
+// spelling are different names.
 var (
-	// ErrMalformed means the input is not a complete, valid tar.gz stream.
+	// ErrMalformed means the input is not a complete, valid tar.gz stream,
+	// including a tar stream without both of its end blocks.
 	ErrMalformed = errors.New("malformed archive")
 	// ErrLink means a member is a symbolic or hard link.
 	ErrLink = errors.New("link member")
-	// ErrNotRegular means a member is not a regular file: a directory,
-	// device, FIFO or global header.
+	// ErrNotRegular means a member is neither a regular file nor a
+	// directory: a device, FIFO, sparse file or global header. Directory
+	// entries are allowed, without data.
 	ErrNotRegular = errors.New("member is not a regular file")
-	// ErrUnsafePath means a member path is absolute, unclean or has a ".."
-	// component.
+	// ErrUnsafePath means a member path is absolute, unclean, has a ".."
+	// component or is not UTF-8.
 	ErrUnsafePath = errors.New("unsafe member path")
 	// ErrPathTooLong means a member path is over MaxPathLength bytes or
 	// MaxPathComponents components.
 	ErrPathTooLong = errors.New("member path too long")
 	// ErrSecondRoot means a member is outside the archive's single root.
 	ErrSecondRoot = errors.New("member outside the single root")
-	// ErrDuplicate means two member paths are equal, ignoring case.
+	// ErrDuplicate means two file entries, or two directory entries, have
+	// the same name, ignoring case.
 	ErrDuplicate = errors.New("duplicate member path")
 	// ErrPathClash means a member path is also a directory of another member,
 	// ignoring case.

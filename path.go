@@ -17,8 +17,8 @@ var MetadataFiles = [...]string{ManifestFile, ErrorsFile, RedactionsFile, RunLog
 
 // Member limits of format 1.
 const (
-	// MaxMembers is the most logical tar entries a bundle may hold, counting
-	// files and not extended headers.
+	// MaxMembers is the most logical tar entries a bundle may hold: files
+	// and directory entries, not extended headers.
 	MaxMembers = 200000
 	// MaxPayloadMembers is MaxMembers less the format metadata files: the most
 	// payload members a writer commits.
