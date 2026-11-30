@@ -1,0 +1,349 @@
+package kgwbundle
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"flag"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// update rewrites the conformance summaries and the hostile archives.
+var update = flag.Bool("update", false, "rewrite testdata/conformance summaries and hostile archives")
+
+const (
+	writerDir  = "testdata/conformance/writer"
+	hostileDir = "testdata/conformance/hostile"
+	// maxRecords caps the records a summary lists; the rest are counted.
+	maxRecords = 100
+	// maxHostileSize keeps large hostile archives out of the fixtures.
+	maxHostileSize = 64 << 10
+)
+
+// writerFixture is a writer-produced archive in writerDir. listeners are the
+// section facts an Envoy parser must report for http-a's dump, if usable.
+type writerFixture struct {
+	name, intent string
+	listeners    *ListenerSections
+}
+
+// facts is the ListenerSections of a dump with one listeners section first.
+var facts = &ListenerSections{Used: 0, Last: 0, Decoded: true}
+
+var writerFixtures = []writerFixture{
+	{"clean", "Every record ok: one proxy replica with an active listener and its routes.", facts},
+	{"no-endpoints", "Otherwise clean, taken with --no-endpoints: no EDS section and no clusters.txt.", facts},
+	{"reader-role-only", "pods/log and pods/portforward denied: logs, server info and admin captures are denied.", nil},
+	{"listener-error-state", "An active listener with error_state: it kept serving after a rejected update.", facts},
+	{"rejected-listener", "A listener with only error_state: Envoy rejected it.", facts},
+	{"listener-section-empty", "A listeners section without listeners.", facts},
+	{"listener-section-missing", "No listeners section; a routes section only.", &ListenerSections{Used: -1, Last: -1}},
+	{"listener-section-undecodable", "The only listeners section has dynamic_listeners as a string.", &ListenerSections{Used: -1, Last: 0}},
+	{"listener-null-entries", "A null static and a null dynamic listener entry next to valid ones.", &ListenerSections{Used: 0, Last: 0, Decoded: true, Skipped: 2}},
+	{"listener-last-section-fails", "Two listeners sections; the last does not decode, so a parser falls back to the first.", &ListenerSections{Used: 0, Last: 1, Decoded: true}},
+	{"listener-earlier-section-malformed", "An earlier listeners section with a malformed entry, then a valid last section.", &ListenerSections{Used: 1, Last: 1, Decoded: true}},
+	{"listener-malformed-and-error-state", "One listeners section: a malformed entry and a listener with error_state.", &ListenerSections{Used: 0, Last: 0, Decoded: true, Skipped: 1}},
+	{"dump-without-route-section", "A config dump with a listeners section and no routes section.", facts},
+	{"dump-with-redactions", "A redacted header in the routes, and a token in a metrics label value.", facts},
+	{"dropped-oversize-dump", "A config dump over the 64Mi cap, dropped by the writer.", nil},
+	{"truncated-ok-log", "A proxy log stream that failed after one line: ok and truncated.", facts},
+	{"proxy-inventory-failed", "The proxy Pod list failed: no proxy replica in the inventory.", nil},
+	{"proxy-list-empty", "A successful, empty proxy Pod list.", nil},
+	{"cut-manifest", "A downstream collector with more failed items than the writer lists: items omitted.", facts},
+	{"identity-changed", "The proxy Pod was replaced during its capture: identity changed.", nil},
+	{"v0.1.1", "A bundle from kgwctl v0.1.1: format 0.", facts},
+}
+
+// summary is the expected reader result of one conformance archive.
+type summary struct {
+	Intent string `json:"intent"`
+	// MaxTotal is ReadOptions.MaxTotal; zero means the default.
+	MaxTotal int64 `json:"maxTotal,omitempty"`
+	// Error is the text of the rule error Read returns, for a hostile archive.
+	Error  string         `json:"error,omitempty"`
+	Bundle *bundleSummary `json:"bundle,omitempty"`
+}
+
+type bundleSummary struct {
+	Format       int                  `json:"format"`
+	Build        string               `json:"build"`
+	Finalization string               `json:"finalization"`
+	Missing      []string             `json:"missing"`
+	Metadata     map[string]metaJSON  `json:"metadata"`
+	Omissions    omissionsJSON        `json:"omissions"`
+	Collectors   []collectorJSON      `json:"collectors"`
+	StatusCounts map[ItemStatus]int   `json:"statusCounts"`
+	Records      []recordJSON         `json:"records"`
+	Omitted      int                  `json:"recordsNotListed,omitempty"`
+	Unlisted     []string             `json:"unlisted"`
+	Replicas     []replicaJSON        `json:"replicas"`
+	Listeners    *listenerSummaryJSON `json:"listeners,omitempty"`
+}
+
+type metaJSON struct {
+	Present bool `json:"present"`
+	Valid   bool `json:"valid"`
+	Clipped bool `json:"clipped"`
+}
+
+type omissionsJSON struct {
+	Items       int         `json:"items"`
+	Replicas    int         `json:"replicas"`
+	Collectors  int         `json:"collectors"`
+	Truncated   bool        `json:"truncated"`
+	MemberLimit MemberLimit `json:"memberLimit"`
+}
+
+type collectorJSON struct {
+	Name   string          `json:"name"`
+	Status CollectorStatus `json:"status"`
+	Reason string          `json:"reason,omitempty"`
+}
+
+type recordJSON struct {
+	Path       string     `json:"path"`
+	Status     ItemStatus `json:"status"`
+	Reason     string     `json:"reason,omitempty"`
+	Committed  bool       `json:"committed"`
+	Consistent bool       `json:"consistent"`
+	Truncated  bool       `json:"truncated"`
+	Redactions int        `json:"redactions"`
+	Identity   string     `json:"identity,omitempty"`
+	// Unreliable is UnreliableMessages for a committed record.
+	Unreliable *bool `json:"unreliableMessages,omitempty"`
+}
+
+type replicaJSON struct {
+	Namespace string    `json:"namespace"`
+	Pod       string    `json:"pod"`
+	Role      string    `json:"role"`
+	Identity  string    `json:"identity"`
+	Dump      *dumpJSON `json:"dump,omitempty"`
+}
+
+type dumpJSON struct {
+	Usable            bool   `json:"usable"`
+	Reason            Reason `json:"reason,omitempty"`
+	EndpointsCaptured bool   `json:"endpointsCaptured"`
+}
+
+// listenerSummaryJSON is the section facts a parser must report for the
+// first proxy replica's dump, and what ListenerEvidence decides from them.
+type listenerSummaryJSON struct {
+	Used     int    `json:"used"`
+	Last     int    `json:"last"`
+	Decoded  bool   `json:"decoded"`
+	Skipped  int    `json:"skipped"`
+	Complete bool   `json:"complete"`
+	Reason   Reason `json:"reason,omitempty"`
+}
+
+// summarize is what the reader and the rules decide for b.
+func summarize(b *Bundle, f writerFixture) *bundleSummary {
+	m := b.Manifest()
+	s := &bundleSummary{
+		Format: m.FormatVersion, Build: m.Build.Version, Finalization: b.Finalization(), Missing: b.Missing(),
+		Metadata: map[string]metaJSON{}, StatusCounts: map[ItemStatus]int{}, Unlisted: b.Unlisted(),
+		Records: []recordJSON{}, Collectors: []collectorJSON{}, Replicas: []replicaJSON{},
+	}
+	for _, name := range MetadataFiles {
+		st := b.Metadata(name)
+		s.Metadata[name] = metaJSON(st)
+	}
+	o := b.Omissions()
+	s.Omissions = omissionsJSON{Items: o.Items, Replicas: o.Replicas, Collectors: o.Collectors, Truncated: o.Truncated, MemberLimit: o.MemberLimit}
+	for _, c := range b.Collectors() {
+		s.Collectors = append(s.Collectors, collectorJSON{Name: c.Name, Status: c.Status, Reason: c.Reason})
+	}
+	seen := map[string]bool{}
+	for _, it := range m.Items {
+		s.StatusCounts[it.Status]++
+		if seen[it.Path] {
+			continue
+		}
+		seen[it.Path] = true
+		for _, r := range b.Records(it.Path) {
+			if len(s.Records) == maxRecords {
+				s.Omitted++
+				continue
+			}
+			rj := recordJSON{Path: r.Path, Status: r.Status, Reason: r.Reason, Committed: r.Committed, Consistent: r.Consistent,
+				Truncated: r.Truncated, Redactions: r.Redactions, Identity: r.Source.Identity}
+			if r.Committed {
+				u := UnreliableMessages(b, r.Path)
+				rj.Unreliable = &u
+			}
+			s.Records = append(s.Records, rj)
+		}
+	}
+	for _, r := range m.Replicas {
+		rj := replicaJSON{Namespace: r.Namespace, Pod: r.Pod, Role: r.Role, Identity: r.Identity}
+		if r.Role == "proxy" {
+			d, reason := DumpEvidence(b, r)
+			rj.Dump = &dumpJSON{Usable: d.Usable, Reason: reason, EndpointsCaptured: d.EndpointsCaptured}
+		}
+		s.Replicas = append(s.Replicas, rj)
+	}
+	if f.listeners != nil {
+		complete, reason := ListenerEvidence(*f.listeners)
+		l := f.listeners
+		s.Listeners = &listenerSummaryJSON{Used: l.Used, Last: l.Last, Decoded: l.Decoded, Skipped: l.Skipped, Complete: complete, Reason: reason}
+	}
+	return s
+}
+
+// TestConformanceWriter reads each writer-produced archive and compares what
+// the reader and the rules decide with its summary. With -update it rewrites
+// the summaries, which are then reviewed.
+func TestConformanceWriter(t *testing.T) {
+	names := map[string]bool{}
+	for _, f := range writerFixtures {
+		names[f.name+".tar.gz"] = true
+		t.Run(f.name, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join(writerDir, f.name+".tar.gz"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := mustRead(t, data)
+			got := summary{Intent: f.intent, Bundle: summarize(b, f)}
+			checkSummary(t, filepath.Join(writerDir, f.name+".json"), got)
+		})
+	}
+	ents, err := os.ReadDir(writerDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range ents {
+		if strings.HasSuffix(e.Name(), ".tar.gz") && !names[e.Name()] {
+			t.Errorf("%s is not in writerFixtures", e.Name())
+		}
+	}
+}
+
+// TestConformanceHostile reads each hostile archive and checks the rule
+// error of its summary. With -update it rewrites the archives and summaries
+// from hostileCases, leaving out archives over maxHostileSize.
+func TestConformanceHostile(t *testing.T) {
+	if *update {
+		writeHostile(t)
+	}
+	ents, err := os.ReadDir(hostileDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range ents {
+		name, ok := strings.CutSuffix(e.Name(), ".tar.gz")
+		if !ok {
+			continue
+		}
+		n++
+		t.Run(name, func(t *testing.T) {
+			var s summary
+			raw, err := os.ReadFile(filepath.Join(hostileDir, name+".json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(raw, &s); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(filepath.Join(hostileDir, e.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := read(t, data, ReadOptions{MaxTotal: s.MaxTotal})
+			if b != nil || err == nil || !errors.Is(err, ruleByText(s.Error)) {
+				t.Errorf("Read: %v, want %q", err, s.Error)
+			}
+		})
+	}
+	if n < 30 {
+		t.Errorf("%d hostile archives, want at least 30", n)
+	}
+}
+
+// ruleByText returns the rule error whose text is s.
+func ruleByText(s string) error {
+	for _, e := range []error{ErrMalformed, ErrLink, ErrNotRegular, ErrUnsafePath, ErrPathTooLong, ErrSecondRoot, ErrDuplicate,
+		ErrPathClash, ErrMemberTooLarge, ErrTotalTooLarge, ErrTooManyMembers, ErrTrailingData, ErrSecondStream,
+		ErrMissingManifest, ErrInvalidManifest, ErrFormatTooNew} {
+		if e.Error() == s {
+			return e
+		}
+	}
+	return errors.New("unknown rule " + s)
+}
+
+// writeHostile writes the hostile archives that fit maxHostileSize.
+func writeHostile(t *testing.T) {
+	if err := os.MkdirAll(hostileDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range hostileCases(t) {
+		if len(tc.data) > maxHostileSize {
+			continue
+		}
+		name := strings.ReplaceAll(strings.ToLower(tc.name), " ", "-")
+		if err := os.WriteFile(filepath.Join(hostileDir, name+".tar.gz"), tc.data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s := summary{Intent: tc.name, MaxTotal: tc.opts.MaxTotal, Error: tc.want.Error()}
+		writeJSON(t, filepath.Join(hostileDir, name+".json"), s)
+	}
+}
+
+// checkSummary compares got with the summary at path, or writes it with -update.
+func checkSummary(t *testing.T, path string, got summary) {
+	t.Helper()
+	if *update {
+		writeJSON(t, path, got)
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if enc := encodeJSON(t, got); !bytes.Equal(enc, want) {
+		t.Errorf("%s differs; got:\n%s", path, enc)
+	}
+}
+
+func encodeJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(b, '\n')
+}
+
+func writeJSON(t *testing.T, path string, v any) {
+	t.Helper()
+	if err := os.WriteFile(path, encodeJSON(t, v), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestConformanceFixtureSize keeps the conformance set small.
+func TestConformanceFixtureSize(t *testing.T) {
+	var total int64
+	for _, dir := range []string{writerDir, hostileDir} {
+		ents, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range ents {
+			info, err := e.Info()
+			if err != nil {
+				t.Fatal(err)
+			}
+			total += info.Size()
+		}
+	}
+	if total > 2<<20 {
+		t.Errorf("conformance fixtures are %d bytes, want at most 2Mi", total)
+	}
+}

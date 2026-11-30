@@ -1,0 +1,336 @@
+{
+  "intent": "The only listeners section has dynamic_listeners as a string.",
+  "bundle": {
+    "format": 1,
+    "build": "v0.1.0",
+    "finalization": "complete",
+    "missing": null,
+    "metadata": {
+      "errors.txt": {
+        "present": true,
+        "valid": true,
+        "clipped": false
+      },
+      "manifest.json": {
+        "present": true,
+        "valid": true,
+        "clipped": false
+      },
+      "redactions.json": {
+        "present": true,
+        "valid": true,
+        "clipped": false
+      },
+      "run.log": {
+        "present": true,
+        "valid": true,
+        "clipped": false
+      }
+    },
+    "omissions": {
+      "items": 0,
+      "replicas": 0,
+      "collectors": 0,
+      "truncated": false,
+      "memberLimit": {
+        "limit": 200000,
+        "refused": 0
+      }
+    },
+    "collectors": [
+      {
+        "name": "resources",
+        "status": "ok"
+      },
+      {
+        "name": "workloads",
+        "status": "ok"
+      },
+      {
+        "name": "install",
+        "status": "ok"
+      },
+      {
+        "name": "version",
+        "status": "ok"
+      },
+      {
+        "name": "check",
+        "status": "ok"
+      },
+      {
+        "name": "logs",
+        "status": "ok"
+      },
+      {
+        "name": "controller-metrics",
+        "status": "ok"
+      },
+      {
+        "name": "proxy-metrics",
+        "status": "ok"
+      },
+      {
+        "name": "proxy-admin",
+        "status": "ok"
+      }
+    ],
+    "statusCounts": {
+      "ok": 24
+    },
+    "records": [
+      {
+        "path": "resources/gateway.networking.k8s.io/Gateway/kgateway-system/http.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false
+      },
+      {
+        "path": "resources/gateway.networking.k8s.io/GatewayClass/_cluster/kgateway.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false
+      },
+      {
+        "path": "resources/gateway.networking.k8s.io/HTTPRoute/default/example.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false
+      },
+      {
+        "path": "workloads/default/deployments.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false
+      },
+      {
+        "path": "workloads/default/events.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false
+      },
+      {
+        "path": "workloads/default/pods.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false
+      },
+      {
+        "path": "workloads/default/services.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false
+      },
+      {
+        "path": "workloads/kgateway-system/deployments.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false
+      },
+      {
+        "path": "workloads/kgateway-system/events.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false
+      },
+      {
+        "path": "workloads/kgateway-system/pods.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 2,
+        "unreliableMessages": false
+      },
+      {
+        "path": "workloads/kgateway-system/services.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false
+      },
+      {
+        "path": "install/_cluster/kgateway.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false
+      },
+      {
+        "path": "install/kgateway-system/kgateway.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false
+      },
+      {
+        "path": "cluster/version.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false
+      },
+      {
+        "path": "proxies/kgateway-system/http-a/server_info.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false
+      },
+      {
+        "path": "check/check.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false
+      },
+      {
+        "path": "controller/kgateway-system/kgateway-7d9f8b6c5-abcde/logs/kgateway.log",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false
+      },
+      {
+        "path": "proxies/kgateway-system/http-a/logs/kgateway-proxy.log",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false
+      },
+      {
+        "path": "controller/kgateway-system/kgateway-7d9f8b6c5-abcde/metrics.txt",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false
+      },
+      {
+        "path": "proxies/kgateway-system/http-a/metrics.txt",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false
+      },
+      {
+        "path": "proxies/kgateway-system/http-a/certs.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false
+      },
+      {
+        "path": "proxies/kgateway-system/http-a/clusters.txt",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false
+      },
+      {
+        "path": "proxies/kgateway-system/http-a/config_dump.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false
+      },
+      {
+        "path": "proxies/kgateway-system/http-a/stats.txt",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false
+      }
+    ],
+    "unlisted": null,
+    "replicas": [
+      {
+        "namespace": "kgateway-system",
+        "pod": "kgateway-7d9f8b6c5-abcde",
+        "role": "controller",
+        "identity": "selector"
+      },
+      {
+        "namespace": "kgateway-system",
+        "pod": "http-a",
+        "role": "proxy",
+        "identity": "annotation",
+        "dump": {
+          "usable": true,
+          "endpointsCaptured": true
+        }
+      }
+    ],
+    "listeners": {
+      "used": -1,
+      "last": 0,
+      "decoded": false,
+      "skipped": 0,
+      "complete": false,
+      "reason": "listeners section did not decode"
+    }
+  }
+}

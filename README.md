@@ -13,6 +13,8 @@ if err != nil {
 rec, data, ok := b.Committed("proxies/gw/p-0/config_dump.json")
 ```
 
+`DumpEvidence`, `ListenerEvidence` and `UnreliableMessages` hold the evidence and redaction rules, so every reader decides the same way. [`testdata/conformance`](testdata/conformance) has bundles that every reader must decode alike.
+
 Changes are additive within a major version, and readers ignore unknown fields. A manifest without `formatVersion` is format 0 (kgwctl `v0.1.x`).
 
 ## License

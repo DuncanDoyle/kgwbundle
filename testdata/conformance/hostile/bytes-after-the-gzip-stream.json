@@ -1,0 +1,4 @@
+{
+  "intent": "bytes after the gzip stream",
+  "error": "trailing data"
+}

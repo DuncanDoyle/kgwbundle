@@ -1,0 +1,4 @@
+{
+  "intent": "file then folder",
+  "error": "member path is both a file and a directory"
+}

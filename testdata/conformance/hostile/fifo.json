@@ -1,0 +1,4 @@
+{
+  "intent": "fifo",
+  "error": "member is not a regular file"
+}

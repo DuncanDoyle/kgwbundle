@@ -1,0 +1,5 @@
+{
+  "intent": "old GNU sparse",
+  "maxTotal": 134217728,
+  "error": "member is not a regular file"
+}

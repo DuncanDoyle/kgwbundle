@@ -9,9 +9,30 @@ import (
 	"testing"
 )
 
+// hostileCase is a hostile archive and the rule error Read returns for it.
+type hostileCase struct {
+	name string
+	data []byte
+	opts ReadOptions
+	want error
+}
+
 // TestHostileArchives checks that each hostile archive is refused with the
 // error of its rule, from memory and through a pipe.
 func TestHostileArchives(t *testing.T) {
+	for _, tc := range hostileCases(t) {
+		t.Run(tc.name, func(t *testing.T) {
+			b, err := read(t, tc.data, tc.opts)
+			wantErr(t, err, tc.want)
+			if b != nil {
+				t.Error("a bundle was returned with the error")
+			}
+		})
+	}
+}
+
+// hostileCases builds the hostile archives, one per rule and variant.
+func hostileCases(t testing.TB) []hostileCase {
 	meta := metadata(t, Manifest{FormatVersion: 1})
 	valid := tarBytes(t, meta)
 	with := func(es ...entry) []byte { return tgz(t, append(es, meta...)...) }
@@ -66,12 +87,12 @@ func TestHostileArchives(t *testing.T) {
 		})
 		return append(b, padBlock([]byte("x"))...)
 	})
-	cases := []struct {
-		name string
-		data []byte
-		opts ReadOptions
-		want error
-	}{
+	if n := len(zeroBomb); n > 64<<10 {
+		t.Errorf("gzip bomb is %d bytes compressed", n)
+	}
+	return []hostileCase{
+		{"no manifest", tgz(t, file("a", []byte("x"))), ReadOptions{}, ErrMissingManifest},
+		{"newer format", tgz(t, metadata(t, Manifest{FormatVersion: FormatVersion + 1})...), ReadOptions{}, ErrFormatTooNew},
 		{"symlink", with(entry{name: testRoot + "/l", typ: tar.TypeSymlink, link: "/etc/passwd"}), ReadOptions{}, ErrLink},
 		{"hardlink", with(entry{name: testRoot + "/l", typ: tar.TypeLink, link: testRoot + "/manifest.json"}), ReadOptions{}, ErrLink},
 		{"PAX sparse 0.1", sparse01, ReadOptions{MaxTotal: 128 << 20}, ErrNotRegular},
@@ -109,18 +130,6 @@ func TestHostileArchives(t *testing.T) {
 		{"truncated gzip", func() []byte { b := gz(t, valid); return b[:len(b)-4] }(), ReadOptions{}, ErrMalformed},
 		{"bad checksum", func() []byte { b := gz(t, valid); b[len(b)-5] ^= 0xff; return b }(), ReadOptions{}, ErrMalformed},
 		{"short member", headerOnly(testRoot+"/x", 10), ReadOptions{}, ErrMalformed},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			b, err := read(t, tc.data, tc.opts)
-			wantErr(t, err, tc.want)
-			if b != nil {
-				t.Error("a bundle was returned with the error")
-			}
-		})
-	}
-	if n := len(zeroBomb); n > 64<<10 {
-		t.Errorf("gzip bomb is %d bytes compressed", n)
 	}
 }
 

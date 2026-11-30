@@ -10,6 +10,10 @@
 // the manifest with the members. DecodeJSON and DecodeYAML decode payload
 // content with bounded depth, node count and aliases.
 //
+// DumpEvidence and ListenerEvidence apply the replica evidence rule, and
+// UnreliableMessages the redaction rule, so every reader decides the same
+// way. Bundle.Missing lists the inputs format 0 lacks.
+//
 // Changes are additive within a major version, and readers ignore unknown
 // fields. A manifest without formatVersion is format 0 (kgwctl v0.1.x).
 package kgwbundle

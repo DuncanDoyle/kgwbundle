@@ -1,0 +1,5 @@
+{
+  "intent": "gzip bomb",
+  "maxTotal": 8388608,
+  "error": "archive over the total size cap"
+}

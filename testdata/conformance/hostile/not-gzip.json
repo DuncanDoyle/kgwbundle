@@ -1,0 +1,4 @@
+{
+  "intent": "not gzip",
+  "error": "malformed archive"
+}

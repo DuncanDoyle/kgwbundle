@@ -1,0 +1,5 @@
+{
+  "intent": "total over cap",
+  "maxTotal": 32768,
+  "error": "archive over the total size cap"
+}

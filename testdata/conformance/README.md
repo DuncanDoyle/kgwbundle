@@ -1,0 +1,41 @@
+# Conformance fixtures
+
+Bundles that every reader of the format must decode the same way. Each archive has a JSON summary next to it with what this module decides for it. Another reader passes when it reaches the same result.
+
+## `writer/`
+
+Archives written by the real kgwctl writer, with fake clients: a Kubernetes API server from envtest, and fakes for the Envoy admin port, Pod logs and metrics scrapes. `v0.1.1.tar.gz` comes from the kgwctl `v0.1.1` writer (format 0). Every other archive comes from the current writer (format 1).
+
+Each `<name>.json` holds:
+
+- `intent`: what the archive shows.
+- `bundle`: the reader's result. It has the format, the missing inputs (`Missing`), the metadata state, the omission counters and the collectors. It has every record of the manifest, in manifest order, with `UnreliableMessages` for each committed one. A summary lists at most 100 records and counts the rest in `recordsNotListed`. `replicas` has `DumpEvidence` for each proxy replica.
+- `bundle.listeners`: the listener section facts that an Envoy parser must report for the first proxy replica's dump, and what `ListenerEvidence` decides from them. Indexes are positions in the dump's `configs` list. The module does not parse Envoy configuration, so a consumer checks its own parser against these facts.
+
+The listener fixtures have crafted config dumps inside writer-produced bundles: a listener with `error_state`, a rejected listener, an empty, missing or undecodable listeners section, `null` entries, two sections where the last fails, an earlier malformed section before a valid last one, and a malformed entry next to a listener with `error_state`.
+
+## `hostile/`
+
+Archives that `Read` must refuse, built by `hostileCases` in `limits_test.go`. Each `<name>.json` names the rule error text (`error`) and the total cap to read with (`maxTotal`, zero for the default). Archives over 64Ki are left out. The archive with too many members is too large to keep, so only `TestMemberCount` builds it.
+
+## Regenerate
+
+The summaries are reviewed in the diff, not just regenerated.
+
+1. Write the current writer's archives from a kgwctl checkout, with envtest installed as for `make test`:
+
+   ```sh
+   KGWBUNDLE_CONFORMANCE_DIR=<this module>/testdata/conformance/writer \
+   KUBEBUILDER_ASSETS=<envtest assets> \
+     go test ./internal/app -run TestConformanceFixtures -count=1
+   ```
+
+2. Rewrite the summaries and the hostile archives in this module:
+
+   ```sh
+   go test -run TestConformance -update ./...
+   ```
+
+3. Review the diff of every `.json` file.
+
+`v0.1.1.tar.gz` is kept as it is. It was written once by a test at the kgwctl `v0.1.1` tag that ran `kgwctl bundle` against envtest with the same fakes and an active listener in the config dump.
