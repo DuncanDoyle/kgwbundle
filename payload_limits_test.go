@@ -202,18 +202,20 @@ func fill(prefix, entry, suffix string, size int, args func(i int) []any) []byte
 	return []byte(b.String())
 }
 
-// TestWriterPayloadsFitLimits decodes writer-shaped payloads at the writer's
-// 16Mi cap under the default limits, and logs what they cost.
+// TestWriterPayloadsFitLimits decodes writer-shaped payloads under the
+// default limits, and logs what they cost: Pod and Event lists of 11Mi, about
+// the most the YAML node budget admits, and certs.json at the writer's 16Mi cap.
+// A 16Mi Pod or Event list is over the YAML budget.
 func TestWriterPayloadsFitLimits(t *testing.T) {
 	if testing.Short() {
 		t.Skip("decodes 16Mi documents")
 	}
-	const size = 16 << 20
-	pods := fill("apiVersion: v1\nitems:\n", podYAML, "kind: List\nmetadata: {}\n", size, func(i int) []any {
-		return []any{i, i % 1000, i % 250, i / 250 % 250, i % 250, i / 250 % 250, i % 250}
-	})
-	events := fill("apiVersion: v1\nitems:\n", eventYAML, "kind: List\nmetadata: {}\n", size, func(i int) []any { return []any{i, i} })
+	const yamlSize, size = 11 << 20, 16 << 20
+	pods := fill("apiVersion: v1\nitems:\n", podYAML, "kind: List\nmetadata: {}\n", yamlSize, podArgs)
+	events := fill("apiVersion: v1\nitems:\n", eventYAML, "kind: List\nmetadata: {}\n", yamlSize, func(i int) []any { return []any{i, i} })
 	certs := fill(`{"certificates":[`, certJSON+",", `{}]}`, size, func(i int) []any { return []any{i, i} })
+	var x any
+	wantErr(t, DecodeYAML(fill("apiVersion: v1\nitems:\n", podYAML, "kind: List\nmetadata: {}\n", size, podArgs), &x, DefaultYAMLLimits), ErrTooManyNodes)
 	for _, tc := range []struct {
 		name string
 		data []byte
