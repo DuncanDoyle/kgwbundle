@@ -2,6 +2,7 @@ package kgwbundle
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"go.yaml.in/yaml/v3"
@@ -14,22 +15,65 @@ type DecodeLimits struct {
 	MaxDepth int
 	// MaxNodes caps the nodes of a document: JSON objects, arrays, keys and
 	// values, or YAML nodes. Both helpers check it before they allocate, so
-	// it bounds memory: decoding costs roughly 100 bytes per JSON node into
-	// an any and 250 bytes per YAML node.
+	// it bounds memory: decoding into an any costs roughly 75 bytes per JSON
+	// node and 300 to 400 bytes per YAML node.
 	MaxNodes int64
 	// MaxAliases caps the alias nodes of a YAML document. JSON ignores it.
 	MaxAliases int
+	// MaxMappingKeys caps the keys of one YAML mapping, since the YAML
+	// decoder compares every pair of keys. Zero means the default, 1024.
+	// JSON ignores it.
+	MaxMappingKeys int
 	// MaxBytes caps the input; zero means MaxPayloadSize.
 	MaxBytes int64
 }
 
+// defaultMappingKeys is MaxMappingKeys when a DecodeLimits leaves it zero.
+const defaultMappingKeys = 1024
+
 var (
-	// DefaultJSONLimits fit payload JSON up to MaxPayloadSize, such as a
-	// config dump.
+	// DefaultJSONLimits are the payload limits of JSON items (content type
+	// "json"), up to MaxPayloadSize. Config dumps are not decoded with them:
+	// see DumpEvidence.
 	DefaultJSONLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 8 << 20, MaxBytes: MaxPayloadSize}
-	// DefaultYAMLLimits fit the writer's YAML objects, which it caps at 16Mi.
-	DefaultYAMLLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 2 << 20, MaxAliases: 100, MaxBytes: 16 << 20}
+	// DefaultYAMLLimits are the payload limits of YAML objects (content type
+	// "object"), which the writer caps at 16Mi.
+	DefaultYAMLLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 2 << 20, MaxAliases: 100, MaxMappingKeys: defaultMappingKeys, MaxBytes: 16 << 20}
 )
+
+// ErrMappingWidth means a YAML mapping has more keys than its limit.
+var ErrMappingWidth = errors.New("YAML mapping too wide")
+
+// Content types of Item.ContentType.
+const (
+	// ContentObject is a Kubernetes object or list in YAML.
+	ContentObject = "object"
+	// ContentJSON is a JSON document other than a config dump.
+	ContentJSON = "json"
+	// ContentConfigDump is an Envoy config dump, for an Envoy parser.
+	ContentConfigDump = "config-dump"
+	// ContentPrometheus is Prometheus text.
+	ContentPrometheus = "prometheus"
+	// ContentText is plain text, such as a log.
+	ContentText = "text"
+)
+
+// DecodePayload decodes data, the member of an item of contentType, into v
+// under the payload limits every reader shares: DecodeYAML with
+// DefaultYAMLLimits for ContentObject, DecodeJSON with DefaultJSONLimits for
+// ContentJSON. It reports whether it decoded: for any other content type it
+// leaves v untouched and returns false. A config dump goes to an Envoy
+// parser as bytes (DumpEvidence); text and Prometheus members are read as
+// text.
+func DecodePayload(contentType string, data []byte, v any) (bool, error) {
+	switch contentType {
+	case ContentObject:
+		return true, DecodeYAML(data, v, DefaultYAMLLimits)
+	case ContentJSON:
+		return true, DecodeJSON(data, v, DefaultJSONLimits)
+	}
+	return false, nil
+}
 
 // metaLimits bound the format metadata, whose shapes are shallow.
 var metaLimits = DecodeLimits{MaxDepth: 32, MaxNodes: 2 << 20}
@@ -104,30 +148,76 @@ func scanJSON(data []byte, l DecodeLimits) error {
 	return nil
 }
 
-// yamlEstimate over-estimates the nodes of a YAML document without parsing
-// it. Every node follows an indicator or a line break, so it counts those
-// bytes, quoted or not: ',' twice for a flow entry with an implied null,
-// '[' and '{' twice, ':', '-', '?', '*' and newlines once, plus two.
+// utf16BOM reports whether data starts with a UTF-16 byte order mark, which
+// makes the YAML parser decode it as UTF-16.
+func utf16BOM(data []byte) bool {
+	return len(data) >= 2 && (data[0] == 0xff && data[1] == 0xfe || data[0] == 0xfe && data[1] == 0xff)
+}
+
+// yamlBlank reports whether c may start the blank or line break that makes
+// a preceding '-' a sequence entry indicator: the first byte of NEL, LS and
+// PS counts, which can only over-count.
+func yamlBlank(c byte) bool {
+	switch c {
+	case ' ', '\t', '\n', '\r', 0, 0xc2, 0xe2:
+		return true
+	}
+	return false
+}
+
+// yamlEstimate over-estimates the nodes of a UTF-8 YAML document without
+// parsing it, by charging each node to the place it starts:
+//   - the document and its root node: two;
+//   - a line start, after the first line and each line break the parser
+//     knows (LF, CR, NEL, LS, PS): its first token, one;
+//   - ':': the value, whatever its kind or line, or its implied null: one;
+//   - '-' before a blank: the entry, plus the first key of a block mapping
+//     that starts there: two;
+//   - '[', '{' and ',': the flow entry, plus a single-pair mapping or an
+//     implied null value: two;
+//   - '?': the key, a block mapping in it and its implied null value: three;
+//   - '*': one more, for safety.
+//
+// It counts these bytes inside scalars and comments too, which only
+// over-counts.
 func yamlEstimate(data []byte) int64 {
-	n := int64(2)
-	for _, c := range data {
+	n := int64(3)
+	for i, c := range data {
 		switch c {
+		case '\n', '\r', ':', '*':
+			n++
 		case ',', '[', '{':
 			n += 2
-		case ':', '-', '?', '*', '\n':
-			n++
+		case '?':
+			n += 3
+		case '-':
+			if i+1 == len(data) || yamlBlank(data[i+1]) {
+				n += 2
+			}
+		case 0xc2: // NEL is C2 85
+			if i+1 < len(data) && data[i+1] == 0x85 {
+				n++
+			}
+		case 0xe2: // LS and PS are E2 80 A8 and E2 80 A9
+			if i+2 < len(data) && data[i+1] == 0x80 && (data[i+2] == 0xa8 || data[i+2] == 0xa9) {
+				n++
+			}
 		}
 	}
 	return n
 }
 
 // DecodeYAML decodes the first document of data into v after checking its
-// size, depth, aliases and expanded node count against l. A cheap estimate
-// that over-counts nodes is checked before parsing, so memory stays bounded
-// by MaxNodes.
+// size, depth, aliases, mapping width and expanded node count against l. A
+// cheap estimate that over-counts nodes is checked before parsing, so memory
+// stays bounded by MaxNodes. A UTF-16 document is refused, and a mapping
+// with a duplicate key fails before the decoder compares its keys in pairs.
 func DecodeYAML(data []byte, v any, l DecodeLimits) error {
 	if err := checkBytes(data, l); err != nil {
 		return err
+	}
+	if utf16BOM(data) {
+		return errors.New("yaml: UTF-16 input is not supported")
 	}
 	if n := yamlEstimate(data); n > l.MaxNodes {
 		return ruleError(ErrTooManyNodes, "about %d YAML nodes, more than %d", n, l.MaxNodes)
@@ -135,6 +225,9 @@ func DecodeYAML(data []byte, v any, l DecodeLimits) error {
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil {
 		return err
+	}
+	if l.MaxMappingKeys <= 0 {
+		l.MaxMappingKeys = defaultMappingKeys
 	}
 	w := yamlWalk{l: l, done: map[*yaml.Node]yamlSize{}, open: map[*yaml.Node]bool{}}
 	if _, err := w.visit(&root, 0); err != nil {
@@ -185,6 +278,11 @@ func (w *yamlWalk) visit(n *yaml.Node, outer int) (yamlSize, error) {
 			return yamlSize{}, ruleError(ErrDepth, "YAML deeper than %d", w.l.MaxDepth)
 		}
 	}
+	if n.Kind == yaml.MappingNode {
+		if err := w.checkKeys(n); err != nil {
+			return yamlSize{}, err
+		}
+	}
 	w.open[n] = true
 	s := yamlSize{nodes: 1}
 	for _, c := range n.Content {
@@ -206,6 +304,29 @@ func (w *yamlWalk) visit(n *yaml.Node, outer int) (yamlSize, error) {
 		w.done[n] = s
 	}
 	return s, nil
+}
+
+// yamlKey is what the YAML decoder compares to find a duplicate key.
+type yamlKey struct {
+	kind  yaml.Kind
+	value string
+}
+
+// checkKeys applies MaxMappingKeys to mapping n and refuses a duplicate key
+// as the decoder would, in linear time and without its per-pair errors.
+func (w *yamlWalk) checkKeys(n *yaml.Node) error {
+	if k := len(n.Content) / 2; k > w.l.MaxMappingKeys {
+		return ruleError(ErrMappingWidth, "line %d: %d keys, more than %d", n.Line, k, w.l.MaxMappingKeys)
+	}
+	seen := make(map[yamlKey]int, len(n.Content)/2)
+	for i := 0; i < len(n.Content); i += 2 {
+		k := n.Content[i]
+		if line, dup := seen[yamlKey{k.Kind, k.Value}]; dup {
+			return fmt.Errorf("yaml: line %d: mapping key %q already defined at line %d", k.Line, k.Value, line)
+		}
+		seen[yamlKey{k.Kind, k.Value}] = k.Line
+	}
+	return nil
 }
 
 // decodeMeta decodes format metadata JSON under metaLimits.

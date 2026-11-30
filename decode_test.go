@@ -5,7 +5,38 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 )
+
+// TestYAMLMappingWidth refuses a mapping wider than MaxMappingKeys, and
+// duplicate keys before the decoder compares every pair of keys.
+func TestYAMLMappingWidth(t *testing.T) {
+	keys := func(n int, dup bool) []byte {
+		var b strings.Builder
+		for i := range n {
+			if dup {
+				i = 0
+			}
+			fmt.Fprintf(&b, "k%d: v\n", i)
+		}
+		return []byte(b.String())
+	}
+	w := DefaultYAMLLimits.MaxMappingKeys
+	var x any
+	if err := DecodeYAML(keys(w, false), &x, DefaultYAMLLimits); err != nil {
+		t.Errorf("%d keys: %v", w, err)
+	}
+	wantErr(t, DecodeYAML(keys(w+1, false), &x, DefaultYAMLLimits), ErrMappingWidth)
+	// The decoder records one error per duplicate pair: quadratic memory.
+	var err error
+	if a := allocated(func() { err = DecodeYAML(keys(w, true), &x, DefaultYAMLLimits) }); a > 4<<20 {
+		t.Errorf("allocated %d bytes for %d duplicate keys", a, w)
+	}
+	if err == nil || !strings.Contains(err.Error(), "already defined") {
+		t.Errorf("duplicate keys: %v", err)
+	}
+}
 
 // allocated returns the bytes fn allocates.
 func allocated(fn func()) uint64 {
@@ -89,13 +120,69 @@ func TestDecodeYAML(t *testing.T) {
 	}
 }
 
-// TestYAMLEstimate checks that the pre-parse estimate is at least the parsed
-// node count, for the shapes where it is tightest.
+// estimateSeeds are the shapes where the YAML estimate is tightest: no final
+// line break, each line break the parser knows, and a block mapping that
+// starts where its first key does.
+var estimateSeeds = []string{
+	"[a, b]", "{a, b}", "{a}", "[{a},{b}]", "[a: b, c: d]", "- a\n- b\n", "k:\n  a: b\n  c:\n",
+	"? a\n? b\n", "a: [x, {y: z}]\nb: - c\n", "kind: Pod\nmetadata:\n  name: p\n  labels: {a: b}\n",
+	"a: b", "- a: b", "- - - a: b", "a:\n  b:\n    c: d", "? a", "--- a", "[a: ]", "{: b}", "[? a]",
+	"a: b\rc: d\re: f", "a: b\u0085c: d\u0085e: f", "a: b\u2028c: d\u2028e: f", "a: b\u2029c: d\u2029e: f",
+	"- a\r- b\r- c: d", "k:\u0085- a: b\u0085- c: d", "x: -1\ny: a-b\nz: [-, -]\n", "[a]: b\n{c: d}: e",
+	"k:\n  &x\n  a: b", "? a: b", "- ? a: b", "-\n  a: b", "k:\n- a\n- b", "{? a}", "[? a: b]", "a: |\n  x\nb:\n  c: d",
+	"k: &x\n  a: b\nj: *x", "k:\n          # c\n    a: b", "? - a\n: - b", "{a: {b: [c, {d}]}}",
+}
+
+// parsedNodes counts the nodes of data's parse tree, or -1 if it is no YAML.
+func parsedNodes(data []byte) int64 {
+	var root yaml.Node
+	if yaml.Unmarshal(data, &root) != nil {
+		return -1
+	}
+	var count func(n *yaml.Node) int64
+	count = func(n *yaml.Node) int64 {
+		c := int64(1)
+		for _, k := range n.Content {
+			c += count(k)
+		}
+		return c
+	}
+	return count(&root)
+}
+
+// FuzzYAMLEstimate checks that the pre-parse estimate is at least the parsed
+// node count.
+func FuzzYAMLEstimate(f *testing.F) {
+	for _, s := range estimateSeeds {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, in string) {
+		if utf16BOM([]byte(in)) {
+			return
+		}
+		if n, est := parsedNodes([]byte(in)), yamlEstimate([]byte(in)); est < n {
+			t.Errorf("%q: estimate %d, parsed %d", in, est, n)
+		}
+	})
+}
+
+// TestYAMLUTF16 refuses a UTF-16 document, whose line breaks the estimate
+// does not count.
+func TestYAMLUTF16(t *testing.T) {
+	var x any
+	for _, in := range []string{"\xff\xfea\x00:\x00 \x00b\x00", "\xfe\xff\x00a\x00:\x00 \x00b"} {
+		if err := DecodeYAML([]byte(in), &x, DefaultYAMLLimits); err == nil || x != nil {
+			t.Errorf("%q: decoded %v, %v", in, x, err)
+		}
+	}
+}
+
+// TestYAMLEstimate checks that a decode with MaxNodes at the estimate passes.
 func TestYAMLEstimate(t *testing.T) {
-	for _, in := range []string{
-		"[a, b]", "{a, b}", "{a}", "[{a},{b}]", "[a: b, c: d]", "- a\n- b\n", "k:\n  a: b\n  c:\n",
-		"? a\n? b\n", "a: [x, {y: z}]\nb: - c\n", "kind: Pod\nmetadata:\n  name: p\n  labels: {a: b}\n",
-	} {
+	for _, in := range estimateSeeds {
+		if strings.Contains(in, "*") {
+			continue // the walk counts an alias expanded, past the parse tree
+		}
 		var x any
 		// MaxNodes equal to the estimate less one is refused before parsing, so
 		// a passing parse with MaxNodes = estimate proves estimate >= parsed.
