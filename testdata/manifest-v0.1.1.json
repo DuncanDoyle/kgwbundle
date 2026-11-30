@@ -1,0 +1,201 @@
+{
+  "schemaVersion": "kgwctl.kgateway.dev/v1alpha2",
+  "kind": "BundleManifest",
+  "item": {
+    "build": {
+      "version": "v0.1.1",
+      "commit": "341fc9c",
+      "date": "2026-11-28T00:00:00Z"
+    },
+    "context": "kind-kgw",
+    "server": "https://\u003credacted\u003e",
+    "flags": [
+      {
+        "name": "timeout",
+        "value": "5m"
+      },
+      {
+        "name": "no-endpoints"
+      }
+    ],
+    "scope": {
+      "namespace": "kgateway-system",
+      "installs": [
+        {
+          "namespace": "kgateway-system",
+          "deployment": "kgateway",
+          "chosen": "detected",
+          "metricsPort": 9092,
+          "discovery": {
+            "mode": "selectors",
+            "selectors": [
+              "team=a"
+            ],
+            "source": "settings",
+            "unwatched": [
+              "other"
+            ]
+          }
+        }
+      ],
+      "workloadNamespaces": [
+        "gw",
+        "kgateway-system"
+      ]
+    },
+    "window": {
+      "start": "2026-11-22T09:00:00Z",
+      "tail": 1000
+    },
+    "start": "2026-11-22T10:00:00Z",
+    "sealed": "2026-11-22T10:00:00Z",
+    "end": "2026-11-22T10:00:00Z",
+    "finalization": "complete",
+    "replicas": [
+      {
+        "namespace": "kgateway-system",
+        "pod": "kgateway-0",
+        "uid": "11111111-2222-3333-4444-555555555555",
+        "role": "controller",
+        "owner": "kgateway",
+        "identity": "selector",
+        "ready": true,
+        "phase": "Running",
+        "containers": [
+          {
+            "name": "kgateway",
+            "restarts": 1
+          }
+        ],
+        "startTime": "2026-11-22T08:00:00Z",
+        "metricsPort": 9092,
+        "metricsPortDeclared": true
+      },
+      {
+        "namespace": "gw",
+        "pod": "p-0",
+        "uid": "0b8a3c1e-5f1d-4b7a-9c2e-1d2f3a4b5c6d",
+        "role": "proxy",
+        "owner": "gw/http",
+        "identity": "annotation",
+        "ready": true,
+        "phase": "Running",
+        "containers": [
+          {
+            "name": "envoy"
+          },
+          {
+            "name": "init",
+            "init": true
+          }
+        ]
+      },
+      {
+        "namespace": "gw",
+        "pod": "p-1",
+        "uid": "7c1d2e3f-0a1b-4c2d-8e3f-4a5b6c7d8e9f",
+        "role": "proxy",
+        "owner": "gw/http",
+        "identity": "unverified",
+        "ready": false,
+        "terminating": true,
+        "phase": "Pending"
+      }
+    ],
+    "collectors": [
+      {
+        "name": "proxy-admin",
+        "status": "partial",
+        "durationMs": 120
+      },
+      {
+        "name": "resources",
+        "status": "ok",
+        "durationMs": 30
+      },
+      {
+        "name": "workloads",
+        "status": "ok",
+        "durationMs": 15
+      },
+      {
+        "name": "check",
+        "status": "skipped",
+        "reason": "flag"
+      }
+    ],
+    "items": [
+      {
+        "path": "cluster/version.json",
+        "size": 8,
+        "contentType": "text",
+        "capturedAt": "2026-11-22T10:00:00Z",
+        "source": {
+          "operation": "custom"
+        },
+        "status": "ok"
+      },
+      {
+        "path": "proxies/gw/p-0/certs.json",
+        "capturedAt": "2026-11-22T10:00:00Z",
+        "source": {
+          "namespace": "gw",
+          "pod": "p-0",
+          "uid": "0b8a3c1e-5f1d-4b7a-9c2e-1d2f3a4b5c6d",
+          "operation": "certs"
+        },
+        "status": "failed",
+        "reason": "connection refused"
+      },
+      {
+        "path": "proxies/gw/p-0/logs/envoy.log",
+        "size": 18,
+        "contentType": "text",
+        "capturedAt": "2026-11-22T10:00:00Z",
+        "source": {
+          "namespace": "gw",
+          "pod": "p-0",
+          "uid": "0b8a3c1e-5f1d-4b7a-9c2e-1d2f3a4b5c6d",
+          "container": "envoy",
+          "operation": "log",
+          "identity": "verified"
+        },
+        "status": "ok"
+      },
+      {
+        "path": "proxies/gw/p-0/stats.txt",
+        "size": 10,
+        "contentType": "prometheus",
+        "capturedAt": "2026-11-22T10:00:00Z",
+        "source": {
+          "namespace": "gw",
+          "pod": "p-0",
+          "uid": "0b8a3c1e-5f1d-4b7a-9c2e-1d2f3a4b5c6d",
+          "container": "envoy",
+          "operation": "stats",
+          "identity": "verified"
+        },
+        "status": "ok"
+      },
+      {
+        "path": "proxies/gw/p-1/metrics.txt",
+        "capturedAt": "2026-11-22T10:00:00Z",
+        "source": {
+          "namespace": "gw",
+          "pod": "p-1",
+          "uid": "7c1d2e3f-0a1b-4c2d-8e3f-4a5b6c7d8e9f",
+          "operation": "metrics"
+        },
+        "status": "disabled",
+        "reason": "no metrics port"
+      }
+    ],
+    "excluded": [
+      {
+        "kind": "gateway.networking.k8s.io/HTTPRoute",
+        "reason": "scope",
+        "count": 1
+      }
+    ]
+  }
+}
