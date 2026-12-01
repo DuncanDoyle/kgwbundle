@@ -1,5 +1,10 @@
 package kgwbundle
 
+import (
+	"errors"
+	"fmt"
+)
+
 // Paths of the JSON items whose content this module types. All three are
 // content type "json"; format 0 bundles have the check report but neither
 // cluster file.
@@ -52,10 +57,27 @@ type CRD struct {
 	// ServedVersions are the versions with served true, in CRD order.
 	ServedVersions []string `json:"servedVersions"`
 	// BundleVersion and Channel are the Gateway API bundle annotations; a
-	// missing or over-long value is empty.
+	// missing or clipped value is empty.
 	BundleVersion string `json:"bundleVersion,omitempty"`
 	Channel       string `json:"channel,omitempty"`
+	// ClippedAnnotations names the bundle annotations whose value the writer
+	// left out for its length. Such a value is unknown, not absent.
+	ClippedAnnotations []string `json:"clippedAnnotations,omitempty"`
 }
+
+// The Gateway API bundle annotations a CRD records.
+const (
+	BundleVersionAnnotation = "gateway.networking.k8s.io/bundle-version"
+	ChannelAnnotation       = "gateway.networking.k8s.io/channel"
+)
+
+// ErrInvalidPayload means a JSON item decoded within the limits but lacks the
+// shape its wire type requires.
+var ErrInvalidPayload = errors.New("payload does not have the required shape")
+
+// ReasonInvalidPayload means a typed decoder found the payload without its
+// required shape; Evidence.Err wraps ErrInvalidPayload.
+const ReasonInvalidPayload Reason = "payload does not have the required shape"
 
 // Producer names the tool versions that wrote the recorded check report.
 type Producer struct {
@@ -66,34 +88,75 @@ type Producer struct {
 	Snellius string `json:"snellius"`
 }
 
-// DecodeServed decodes served.json through DecodeEvidence. On a non-empty
-// Reason the item is a coverage gap and Served is zero.
+// checkKind is the envelope kind of the check report.
+const checkKind = "Check"
+
+// invalid makes ev a payload gap for a shape error.
+func invalid(ev Evidence, format string, args ...any) (Evidence, Reason) {
+	ev.Data, ev.Usable, ev.Err = nil, false, fmt.Errorf("%w: %s", ErrInvalidPayload, fmt.Sprintf(format, args...))
+	return ev, ReasonInvalidPayload
+}
+
+// DecodeServed decodes served.json through DecodeEvidence and checks its
+// shape: both lists present (empty is fine), every resource with version,
+// resource and kind, every failure with a status. On a non-empty Reason the
+// item is a coverage gap and Served is zero.
 func DecodeServed(b *Bundle) (Served, Evidence, Reason) {
 	var s Served
 	ev, reason := DecodeEvidence(b, ServedPath, ContentJSON, &s)
 	if reason != "" {
 		return Served{}, ev, reason
 	}
+	if s.Resources == nil || s.Failures == nil {
+		ev, reason = invalid(ev, "resources or failures missing")
+		return Served{}, ev, reason
+	}
+	for i, r := range s.Resources {
+		if r.Version == "" || r.Resource == "" || r.Kind == "" {
+			ev, reason = invalid(ev, "resource %d lacks version, resource or kind", i)
+			return Served{}, ev, reason
+		}
+	}
+	for i, f := range s.Failures {
+		if f.Status == "" {
+			ev, reason = invalid(ev, "failure %d lacks a status", i)
+			return Served{}, ev, reason
+		}
+	}
 	return s, ev, ""
 }
 
-// DecodeCRDs decodes crds.json through DecodeEvidence. On a non-empty Reason
-// the item is a coverage gap and CRDs is zero.
+// DecodeCRDs decodes crds.json through DecodeEvidence and checks its shape:
+// the list present (empty is fine), every CRD with a name and a
+// servedVersions list. On a non-empty Reason the item is a coverage gap and
+// CRDs is zero.
 func DecodeCRDs(b *Bundle) (CRDs, Evidence, Reason) {
 	var c CRDs
 	ev, reason := DecodeEvidence(b, CRDsPath, ContentJSON, &c)
 	if reason != "" {
 		return CRDs{}, ev, reason
 	}
+	if c.CRDs == nil {
+		ev, reason = invalid(ev, "crds missing")
+		return CRDs{}, ev, reason
+	}
+	for i, d := range c.CRDs {
+		if d.Name == "" || d.ServedVersions == nil {
+			ev, reason = invalid(ev, "crd %d lacks a name or servedVersions", i)
+			return CRDs{}, ev, reason
+		}
+	}
 	return c, ev, ""
 }
 
 // DecodeCheckProducer decodes the producer of the recorded check report
-// through DecodeEvidence. A usable report without a producer, as kgwctl
-// v0.1.x writes, returns nil and an empty Reason.
+// through DecodeEvidence. The report must be a Check envelope with an item
+// object, and a producer must name both versions. A usable report without a
+// producer, as kgwctl v0.1.x writes, returns nil and an empty Reason.
 func DecodeCheckProducer(b *Bundle) (*Producer, Evidence, Reason) {
 	var env struct {
-		Item struct {
+		Kind string `json:"kind"`
+		Item *struct {
 			Producer *Producer `json:"producer"`
 		} `json:"item"`
 	}
@@ -101,5 +164,13 @@ func DecodeCheckProducer(b *Bundle) (*Producer, Evidence, Reason) {
 	if reason != "" {
 		return nil, ev, reason
 	}
-	return env.Item.Producer, ev, ""
+	switch p := env.Item; {
+	case env.Kind != checkKind || p == nil:
+		ev, reason = invalid(ev, "kind %q, want a %s envelope with an item", env.Kind, checkKind)
+	case p.Producer != nil && (p.Producer.Kgwctl == "" || p.Producer.Snellius == ""):
+		ev, reason = invalid(ev, "producer lacks kgwctl or snellius")
+	default:
+		return p.Producer, ev, ""
+	}
+	return nil, ev, reason
 }

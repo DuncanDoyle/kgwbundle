@@ -20,6 +20,7 @@ const (
 	writerDir  = "testdata/conformance/writer"
 	hostileDir = "testdata/conformance/hostile"
 	payloadDir = "testdata/conformance/payload"
+	readerDir  = "testdata/conformance/reader"
 	// maxRecords caps the records a summary lists; the rest are counted.
 	maxRecords = 100
 	// maxHostileSize keeps large hostile archives out of the fixtures.
@@ -58,6 +59,8 @@ var writerFixtures = []writerFixture{
 	{"proxy-list-empty", "A successful, empty proxy Pod list.", nil},
 	{"cut-manifest", "A downstream collector with more failed items than the writer lists: items omitted.", facts},
 	{"bounded-manifest", "Failed items with long paths that pass the manifest cap at --max-size 32Mi: the writer cuts the items list.", facts},
+	{"partial-discovery", "Discovery reports batch/v1 stale: served.json lists it as a failure and the api collector is partial.", facts},
+	{"outside-bound", "-n default with a route whose backend is in namespace backend: the scope names it, no item records it.", facts},
 	{"identity-changed", "The proxy Pod was replaced during its capture: identity changed.", nil},
 	{"v0.1.1", "A bundle from kgwctl v0.1.1: format 0.", facts},
 }
@@ -90,6 +93,8 @@ type bundleSummary struct {
 	Check *checkJSON `json:"check,omitempty"`
 	// API is what DecodeServed, DecodeCRDs and DecodeCheckProducer decide.
 	API apiJSON `json:"api"`
+	// Scope is the manifest's resolved scope, outsideBound included.
+	Scope Scope `json:"scope"`
 }
 
 // apiJSON is the typed JSON items as the module reads them; evidence is the
@@ -222,7 +227,7 @@ type listenerSummaryJSON struct {
 func summarize(b *Bundle, f writerFixture) *bundleSummary {
 	m := b.Manifest()
 	s := &bundleSummary{
-		Format: m.FormatVersion, Build: m.Build.Version, Finalization: b.Finalization(), Missing: b.Missing(),
+		Format: m.FormatVersion, Build: m.Build.Version, Finalization: b.Finalization(), Missing: b.Missing(), Scope: m.Scope,
 		Metadata: map[string]metaJSON{}, StatusCounts: map[ItemStatus]int{}, Unlisted: b.Unlisted(),
 		Records: []recordJSON{}, Collectors: []collectorJSON{}, Replicas: []replicaJSON{},
 	}
@@ -410,7 +415,8 @@ func TestConformanceHostile(t *testing.T) {
 // rules are the rule errors of Read and the decode helpers.
 var rules = []error{ErrMalformed, ErrLink, ErrNotRegular, ErrUnsafePath, ErrPathTooLong, ErrSecondRoot, ErrDuplicate,
 	ErrPathClash, ErrMemberTooLarge, ErrTotalTooLarge, ErrTooManyMembers, ErrTrailingData, ErrSecondStream,
-	ErrMissingManifest, ErrInvalidManifest, ErrFormatTooNew, ErrDepth, ErrTooManyNodes, ErrAliases, ErrMappingWidth}
+	ErrMissingManifest, ErrInvalidManifest, ErrFormatTooNew, ErrDepth, ErrTooManyNodes, ErrAliases, ErrMappingWidth,
+	ErrInvalidPayload}
 
 // ruleByText returns the rule error whose text is s.
 func ruleByText(s string) error {
@@ -538,6 +544,78 @@ func TestConformancePayload(t *testing.T) {
 	}
 }
 
+// readerCase is a synthetic archive for a manifest state the writer cannot
+// reach in a small fixture.
+type readerCase struct {
+	name, intent string
+	m            Manifest
+	// files are the members of the ok items.
+	files map[string]string
+}
+
+func readerCases() []readerCase {
+	const ok = "workloads/default/pods.yaml"
+	body := "kind: PodList\nitems: []\n"
+	okItem := Item{Path: ok, Size: int64(len(body)), ContentType: ContentObject, Status: ItemOK}
+	dropped := func(p string) Item {
+		return Item{Path: p, ContentType: ContentText, Status: ItemDropped, Reason: "member limit"}
+	}
+	return []readerCase{
+		{"refused-members", "Payload members over the member limit: two dropped items, refused 2, and one item cut from the manifest.",
+			Manifest{FormatVersion: 1, Finalization: "complete", ItemsOmitted: 1, MemberLimit: MemberLimit{Limit: MaxMembers, Refused: 2},
+				Items: []Item{okItem, dropped("x/a.txt"), dropped("x/b.txt")}},
+			map[string]string{ok: body}},
+		{"outside-bound-cut", "A -n run whose outsideBound list was cut: the scope exclusion is shown, the cut clips the manifest.",
+			Manifest{FormatVersion: 1, Finalization: "complete", MemberLimit: MemberLimit{Limit: MaxMembers},
+				Scope: Scope{Namespace: "default", OutsideBound: []string{"backend"}, OutsideBoundOmitted: 3}, Items: []Item{okItem}},
+			map[string]string{ok: body}},
+	}
+}
+
+// TestConformanceReader reads each synthetic archive and compares what the
+// reader decides with its summary. With -update it rewrites both.
+func TestConformanceReader(t *testing.T) {
+	names := map[string]bool{}
+	for _, c := range readerCases() {
+		names[c.name+".tar.gz"] = true
+		t.Run(c.name, func(t *testing.T) {
+			path := filepath.Join(readerDir, c.name+".tar.gz")
+			if *update {
+				entries := metadata(t, c.m)
+				for p, body := range c.files {
+					entries = append(entries, file(p, []byte(body)))
+				}
+				if err := os.MkdirAll(readerDir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, tgz(t, entries...), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := mustRead(t, data)
+			got := summary{Intent: c.intent, Bundle: summarize(b, writerFixture{})}
+			got.Bundle.API = apiSummary(b)
+			if !got.Bundle.Metadata[ManifestFile].Clipped {
+				t.Errorf("manifest %+v, want clipped", got.Bundle.Metadata[ManifestFile])
+			}
+			compareJSON(t, filepath.Join(readerDir, c.name+".json"), got)
+		})
+	}
+	ents, err := os.ReadDir(readerDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range ents {
+		if strings.HasSuffix(e.Name(), ".tar.gz") && !names[e.Name()] {
+			t.Errorf("%s is not in readerCases", e.Name())
+		}
+	}
+}
+
 // checkSummary compares got with the summary at path, or writes it with -update.
 func checkSummary(t *testing.T, path string, got summary) {
 	t.Helper()
@@ -580,7 +658,7 @@ func writeJSON(t *testing.T, path string, v any) {
 // TestConformanceFixtureSize keeps the conformance set small.
 func TestConformanceFixtureSize(t *testing.T) {
 	var total int64
-	for _, dir := range []string{writerDir, hostileDir, payloadDir} {
+	for _, dir := range []string{writerDir, hostileDir, payloadDir, readerDir} {
 		ents, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatal(err)

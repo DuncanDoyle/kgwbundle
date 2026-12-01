@@ -569,6 +569,24 @@
           "snellius": "v0.9.0"
         }
       }
+    },
+    "scope": {
+      "installs": [
+        {
+          "namespace": "kgateway-system",
+          "deployment": "kgateway",
+          "chosen": "detected",
+          "metricsPort": 9092,
+          "discovery": {
+            "mode": "all",
+            "source": "snellius M-4 (interim): KGW_DISCOVERY_NAMESPACE_SELECTORS on pod"
+          }
+        }
+      ],
+      "workloadNamespaces": [
+        "default",
+        "kgateway-system"
+      ]
     }
   }
 }

@@ -94,7 +94,7 @@ func decodeManifest(data []byte, ok bool) (Manifest, MetaState, error) {
 	}
 	s := m.Scope
 	clipped := m.Truncated || m.ItemsOmitted > 0 || m.ReplicasOmitted > 0 || m.CollectorsOmitted > 0 ||
-		s.InstallsOmitted > 0 || s.WorkloadNamespacesOmitted > 0
+		s.InstallsOmitted > 0 || s.WorkloadNamespacesOmitted > 0 || s.OutsideBoundOmitted > 0
 	for _, in := range s.Installs {
 		clipped = clipped || in.Discovery.SelectorsOmitted > 0 || in.Discovery.UnwatchedOmitted > 0
 	}

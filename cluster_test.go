@@ -46,7 +46,7 @@ func TestDecodeServed(t *testing.T) {
 // TestDecodeCRDs decodes crds.json; bundleVersion and channel are optional.
 func TestDecodeCRDs(t *testing.T) {
 	body := `{"crds":[{"name":"gateways.gateway.networking.k8s.io","servedVersions":["v1","v1beta1"],"bundleVersion":"v1.4.0","channel":"standard"},` +
-		`{"name":"tcproutes.gateway.networking.k8s.io","servedVersions":[]}]}`
+		`{"name":"tcproutes.gateway.networking.k8s.io","servedVersions":[],"clippedAnnotations":["gateway.networking.k8s.io/bundle-version"]}]}`
 	b := payloadBundle(t, map[string]string{CRDsPath: body})
 	c, ev, reason := DecodeCRDs(b)
 	if reason != "" || !ev.Usable {
@@ -54,7 +54,7 @@ func TestDecodeCRDs(t *testing.T) {
 	}
 	want := CRDs{CRDs: []CRD{
 		{Name: "gateways.gateway.networking.k8s.io", ServedVersions: []string{"v1", "v1beta1"}, BundleVersion: "v1.4.0", Channel: "standard"},
-		{Name: "tcproutes.gateway.networking.k8s.io", ServedVersions: []string{}},
+		{Name: "tcproutes.gateway.networking.k8s.io", ServedVersions: []string{}, ClippedAnnotations: []string{BundleVersionAnnotation}},
 	}}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("crds = %+v, want %+v", c, want)
@@ -116,6 +116,53 @@ func TestDecodeClusterFilesGaps(t *testing.T) {
 	}
 }
 
+// TestDecodeClusterFilesShape checks that a payload that decodes but lacks the
+// required shape is a gap, and that explicit empty lists and a report without
+// a producer stay usable.
+func TestDecodeClusterFilesShape(t *testing.T) {
+	decoders := map[string]func(*Bundle) (Evidence, Reason){
+		ServedPath: func(b *Bundle) (Evidence, Reason) { _, ev, r := DecodeServed(b); return ev, r },
+		CRDsPath:   func(b *Bundle) (Evidence, Reason) { _, ev, r := DecodeCRDs(b); return ev, r },
+		CheckPath:  func(b *Bundle) (Evidence, Reason) { _, ev, r := DecodeCheckProducer(b); return ev, r },
+	}
+	cases := []struct {
+		name, path, body string
+		usable           bool
+	}{
+		{"served empty lists", ServedPath, `{"resources":[],"failures":[]}`, true},
+		{"served object", ServedPath, `{}`, false},
+		{"served null", ServedPath, `null`, false},
+		{"served null failures", ServedPath, `{"resources":[],"failures":null}`, false},
+		{"served resource without kind", ServedPath, `{"resources":[{"version":"v1","resource":"pods"}],"failures":[]}`, false},
+		{"served failure without status", ServedPath, `{"resources":[],"failures":[{"group":"g","version":"v1","reason":"r"}]}`, false},
+		{"crds empty list", CRDsPath, `{"crds":[]}`, true},
+		{"crds object", CRDsPath, `{}`, false},
+		{"crds null", CRDsPath, `null`, false},
+		{"crd without name", CRDsPath, `{"crds":[{"servedVersions":[]}]}`, false},
+		{"crd without served versions", CRDsPath, `{"crds":[{"name":"x"}]}`, false},
+		{"legacy check report", CheckPath, `{"kind":"Check","item":{"installs":[]}}`, true},
+		{"check object", CheckPath, `{}`, false},
+		{"check null", CheckPath, `null`, false},
+		{"check wrong kind", CheckPath, `{"kind":"Other","item":{"producer":{"kgwctl":"v","snellius":"v"}}}`, false},
+		{"check null item", CheckPath, `{"kind":"Check","item":null}`, false},
+		{"check producer without fields", CheckPath, `{"kind":"Check","item":{"producer":{}}}`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ev, reason := decoders[tc.path](payloadBundle(t, map[string]string{tc.path: tc.body}))
+			if tc.usable {
+				if reason != "" || !ev.Usable {
+					t.Errorf("%+v, %q; want usable", ev, reason)
+				}
+				return
+			}
+			if reason != ReasonInvalidPayload || ev.Usable || ev.Data != nil || !errors.Is(ev.Err, ErrInvalidPayload) {
+				t.Errorf("%+v, %q; want %q", ev, reason, ReasonInvalidPayload)
+			}
+		})
+	}
+}
+
 // TestScopeOutsideBound decodes the scope's outside-bound list; a v0.1.1
 // manifest has none.
 func TestScopeOutsideBound(t *testing.T) {
@@ -124,8 +171,16 @@ func TestScopeOutsideBound(t *testing.T) {
 	if s := b.Manifest().Scope; !reflect.DeepEqual(s.OutsideBound, []string{"team-c"}) || s.OutsideBoundOmitted != 2 {
 		t.Errorf("scope = %+v", s)
 	}
+	// A cut of the list is a manifest cut; the list alone is not.
+	if st := b.Metadata(ManifestFile); !st.Clipped {
+		t.Errorf("outsideBoundOmitted 2: manifest %+v, want clipped", st)
+	}
 	if raw := string(manifestJSON(t, m)); !strings.Contains(raw, `"outsideBound": [`) || !strings.Contains(raw, `"outsideBoundOmitted": 2`) {
 		t.Errorf("manifest JSON lacks the outside-bound keys:\n%s", raw)
+	}
+	m.Scope.OutsideBoundOmitted = 0
+	if st := mustRead(t, tgz(t, metadata(t, m)...)).Metadata(ManifestFile); st.Clipped {
+		t.Errorf("outsideBound without omission: manifest %+v, want whole", st)
 	}
 	raw, err := os.ReadFile("testdata/manifest-v0.1.1.json")
 	if err != nil {

@@ -117,10 +117,12 @@ type Scope struct {
 	InstallsOmitted           int      `json:"installsOmitted,omitempty"`
 	WorkloadNamespacesOmitted int      `json:"workloadNamespacesOmitted,omitempty"`
 	// OutsideBound are the backend namespaces of kept routes in the -n bound
-	// that the bound leaves out. Their items are recorded skipped with reason
-	// "outside the run's bound" and never requested. Format 0 has none.
-	OutsideBound        []string `json:"outsideBound,omitempty"`
-	OutsideBoundOmitted int      `json:"outsideBoundOmitted,omitempty"`
+	// that the bound leaves out. It is a scope exclusion, shown but not a gap:
+	// nothing from them is requested and no item records them. Format 0 has none.
+	OutsideBound []string `json:"outsideBound,omitempty"`
+	// OutsideBoundOmitted counts names cut from OutsideBound; above zero the
+	// manifest is clipped, which is a gap.
+	OutsideBoundOmitted int `json:"outsideBoundOmitted,omitempty"`
 }
 
 // Install is one controller install in the run.
