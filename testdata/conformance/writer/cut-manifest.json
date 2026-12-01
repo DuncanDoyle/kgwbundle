@@ -55,6 +55,10 @@
         "status": "ok"
       },
       {
+        "name": "api",
+        "status": "ok"
+      },
+      {
         "name": "check",
         "status": "ok"
       },
@@ -81,7 +85,7 @@
     ],
     "statusCounts": {
       "failed": 4096,
-      "ok": 24
+      "ok": 30
     },
     "records": [
       {
@@ -125,7 +129,27 @@
         "evidence": "usable"
       },
       {
+        "path": "workloads/default/endpointslices.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable"
+      },
+      {
         "path": "workloads/default/events.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable"
+      },
+      {
+        "path": "workloads/default/namespace.yaml",
         "status": "ok",
         "committed": true,
         "consistent": true,
@@ -165,7 +189,27 @@
         "evidence": "usable"
       },
       {
+        "path": "workloads/kgateway-system/endpointslices.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable"
+      },
+      {
         "path": "workloads/kgateway-system/events.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable"
+      },
+      {
+        "path": "workloads/kgateway-system/namespace.yaml",
         "status": "ok",
         "committed": true,
         "consistent": true,
@@ -232,6 +276,26 @@
         "truncated": false,
         "redactions": 0,
         "identity": "verified",
+        "unreliableMessages": false,
+        "evidence": "usable"
+      },
+      {
+        "path": "cluster/crds.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable"
+      },
+      {
+        "path": "cluster/served.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
         "unreliableMessages": false,
         "evidence": "usable"
       },
@@ -962,63 +1026,9 @@
         "consistent": true,
         "truncated": false,
         "redactions": 0
-      },
-      {
-        "path": "x/item-00070.txt",
-        "status": "failed",
-        "reason": "failed",
-        "committed": false,
-        "consistent": true,
-        "truncated": false,
-        "redactions": 0
-      },
-      {
-        "path": "x/item-00071.txt",
-        "status": "failed",
-        "reason": "failed",
-        "committed": false,
-        "consistent": true,
-        "truncated": false,
-        "redactions": 0
-      },
-      {
-        "path": "x/item-00072.txt",
-        "status": "failed",
-        "reason": "failed",
-        "committed": false,
-        "consistent": true,
-        "truncated": false,
-        "redactions": 0
-      },
-      {
-        "path": "x/item-00073.txt",
-        "status": "failed",
-        "reason": "failed",
-        "committed": false,
-        "consistent": true,
-        "truncated": false,
-        "redactions": 0
-      },
-      {
-        "path": "x/item-00074.txt",
-        "status": "failed",
-        "reason": "failed",
-        "committed": false,
-        "consistent": true,
-        "truncated": false,
-        "redactions": 0
-      },
-      {
-        "path": "x/item-00075.txt",
-        "status": "failed",
-        "reason": "failed",
-        "committed": false,
-        "consistent": true,
-        "truncated": false,
-        "redactions": 0
       }
     ],
-    "recordsNotListed": 4020,
+    "recordsNotListed": 4026,
     "unlisted": null,
     "replicas": [
       {
@@ -1058,6 +1068,149 @@
           }
         }
       ]
+    },
+    "api": {
+      "served": {
+        "evidence": "usable",
+        "resources": 94,
+        "failures": []
+      },
+      "crds": {
+        "evidence": "usable",
+        "crds": [
+          {
+            "name": "backendtlspolicies.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "gatewayclasses.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1",
+              "v1beta1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "gateways.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1",
+              "v1beta1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "grpcroutes.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "httproutes.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1",
+              "v1beta1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "listenersets.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "referencegrants.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1",
+              "v1beta1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "tcproutes.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "tlsroutes.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "udproutes.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "xbackends.gateway.networking.x-k8s.io",
+            "servedVersions": [
+              "v1alpha1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "xbackendtrafficpolicies.gateway.networking.x-k8s.io",
+            "servedVersions": [
+              "v1alpha1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "xlistenersets.gateway.networking.x-k8s.io",
+            "servedVersions": [
+              "v1alpha1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "xmeshes.gateway.networking.x-k8s.io",
+            "servedVersions": [
+              "v1alpha1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "xtelemetrypolicies.gateway.networking.x-k8s.io",
+            "servedVersions": [
+              "v1alpha1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          }
+        ]
+      },
+      "producer": {
+        "evidence": "usable",
+        "producer": {
+          "kgwctl": "v0.1.0",
+          "snellius": "v0.9.0"
+        }
+      }
     }
   }
 }

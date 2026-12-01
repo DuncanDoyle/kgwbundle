@@ -8,6 +8,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -56,6 +57,7 @@ var writerFixtures = []writerFixture{
 	{"proxy-inventory-failed", "The proxy Pod list failed: no proxy replica in the inventory.", nil},
 	{"proxy-list-empty", "A successful, empty proxy Pod list.", nil},
 	{"cut-manifest", "A downstream collector with more failed items than the writer lists: items omitted.", facts},
+	{"bounded-manifest", "Failed items with long paths that pass the manifest cap at --max-size 32Mi: the writer cuts the items list.", facts},
 	{"identity-changed", "The proxy Pod was replaced during its capture: identity changed.", nil},
 	{"v0.1.1", "A bundle from kgwctl v0.1.1: format 0.", facts},
 }
@@ -86,6 +88,38 @@ type bundleSummary struct {
 	Listeners    *listenerSummaryJSON `json:"listeners,omitempty"`
 	// Check is the committed check/check.json, as a consumer reads it.
 	Check *checkJSON `json:"check,omitempty"`
+	// API is what DecodeServed, DecodeCRDs and DecodeCheckProducer decide.
+	API apiJSON `json:"api"`
+}
+
+// apiJSON is the typed JSON items as the module reads them; evidence is the
+// reason, or "usable".
+type apiJSON struct {
+	Served struct {
+		Evidence  string             `json:"evidence"`
+		Resources int                `json:"resources"`
+		Failures  []DiscoveryFailure `json:"failures"`
+	} `json:"served"`
+	CRDs struct {
+		Evidence string `json:"evidence"`
+		CRDs     []CRD  `json:"crds"`
+	} `json:"crds"`
+	Producer struct {
+		Evidence string    `json:"evidence"`
+		Producer *Producer `json:"producer"`
+	} `json:"producer"`
+}
+
+// apiSummary reads the typed JSON items of b through the module.
+func apiSummary(b *Bundle) apiJSON {
+	var a apiJSON
+	s, _, reason := DecodeServed(b)
+	a.Served.Evidence, a.Served.Resources, a.Served.Failures = cmp.Or(string(reason), "usable"), len(s.Resources), s.Failures
+	c, _, reason := DecodeCRDs(b)
+	a.CRDs.Evidence, a.CRDs.CRDs = cmp.Or(string(reason), "usable"), c.CRDs
+	p, _, reason := DecodeCheckProducer(b)
+	a.Producer.Evidence, a.Producer.Producer = cmp.Or(string(reason), "usable"), p
+	return a
 }
 
 // checkJSON is the part of a recorded check report that decides exit codes.
@@ -262,6 +296,8 @@ func TestConformanceWriter(t *testing.T) {
 			b := mustRead(t, data)
 			got := summary{Intent: f.intent, Bundle: summarize(b, f)}
 			got.Bundle.Check = recordedCheck(t, b)
+			got.Bundle.API = apiSummary(b)
+			checkAPI(t, b.Manifest().FormatVersion, got.Bundle.API)
 			// No fixture means to carry a recorded finding, so none masks a gap.
 			if c := got.Bundle.Check; c == nil {
 				t.Error("no committed check report")
@@ -283,6 +319,30 @@ func TestConformanceWriter(t *testing.T) {
 		if strings.HasSuffix(e.Name(), ".tar.gz") && !names[e.Name()] {
 			t.Errorf("%s is not in writerFixtures", e.Name())
 		}
+	}
+}
+
+// checkAPI fails unless a format 1 fixture has usable served kinds, Gateway
+// API CRDs and a producer, and format 0 has the check report without them.
+func checkAPI(t *testing.T, format int, a apiJSON) {
+	t.Helper()
+	if format == 0 {
+		if a.Served.Evidence != string(ReasonNoRecord) || a.CRDs.Evidence != string(ReasonNoRecord) ||
+			a.Producer.Evidence != "usable" || a.Producer.Producer != nil {
+			t.Errorf("format 0 api: %+v", a)
+		}
+		return
+	}
+	if a.Served.Evidence != "usable" || a.Served.Resources == 0 || a.Served.Failures == nil {
+		t.Errorf("served: %+v", a.Served)
+	}
+	if a.CRDs.Evidence != "usable" || !slices.ContainsFunc(a.CRDs.CRDs, func(c CRD) bool {
+		return c.Name == "httproutes.gateway.networking.k8s.io" && c.BundleVersion != "" && len(c.ServedVersions) > 0
+	}) {
+		t.Errorf("crds: %+v", a.CRDs)
+	}
+	if p := a.Producer.Producer; a.Producer.Evidence != "usable" || p == nil || p.Kgwctl == "" || p.Snellius == "" {
+		t.Errorf("producer: %+v", a.Producer)
 	}
 }
 

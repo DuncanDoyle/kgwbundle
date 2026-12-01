@@ -375,6 +375,21 @@
           }
         }
       ]
+    },
+    "api": {
+      "served": {
+        "evidence": "no record",
+        "resources": 0,
+        "failures": null
+      },
+      "crds": {
+        "evidence": "no record",
+        "crds": null
+      },
+      "producer": {
+        "evidence": "usable",
+        "producer": null
+      }
     }
   }
 }

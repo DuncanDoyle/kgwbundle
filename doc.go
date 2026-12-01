@@ -22,7 +22,8 @@
 //     DefaultYAMLLimits or DecodeJSON with DefaultJSONLimits. DecodeEvidence
 //     applies the evidence rule and this decode in one call, for the content
 //     type the caller expects. A writer checks an object with CheckYAML
-//     before it commits it.
+//     before it commits it. DecodeServed, DecodeCRDs and DecodeCheckProducer
+//     do this for the JSON items with wire types: Served, CRDs and Producer.
 //   - A config dump (content type "config-dump") is not decoded here.
 //     DumpEvidence checks its depth and node count with DefaultDumpLimits,
 //     then hands a usable dump's bytes to the consumer's Envoy parser as

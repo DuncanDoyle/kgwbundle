@@ -116,6 +116,11 @@ type Scope struct {
 	WorkloadNamespaces        []string `json:"workloadNamespaces,omitempty"`
 	InstallsOmitted           int      `json:"installsOmitted,omitempty"`
 	WorkloadNamespacesOmitted int      `json:"workloadNamespacesOmitted,omitempty"`
+	// OutsideBound are the backend namespaces of kept routes in the -n bound
+	// that the bound leaves out. Their items are recorded skipped with reason
+	// "outside the run's bound" and never requested. Format 0 has none.
+	OutsideBound        []string `json:"outsideBound,omitempty"`
+	OutsideBoundOmitted int      `json:"outsideBoundOmitted,omitempty"`
 }
 
 // Install is one controller install in the run.

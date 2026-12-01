@@ -15,6 +15,17 @@ var route map[string]any
 ev, reason := kgwbundle.DecodeEvidence(b, "resources/gateway.networking.k8s.io/HTTPRoute/default/r.yaml", kgwbundle.ContentObject, &route)
 ```
 
+Three JSON items have wire types: `Served` (`cluster/served.json`, the API server's served kinds and discovery failures), `CRDs` (`cluster/crds.json`, Gateway API CRD names, served versions, bundle version and channel) and the check report's `Producer` (`check/check.json`). `DecodeServed`, `DecodeCRDs` and `DecodeCheckProducer` read them through `DecodeEvidence`. kgwctl `v0.1.x` bundles have neither cluster file, and their check report has no producer.
+
+```go
+served, _, reason := kgwbundle.DecodeServed(b)
+if reason != "" {
+	// A coverage gap: no record, not committed, or over the shared JSON limits.
+}
+```
+
+The manifest scope's `outsideBound` lists the backend namespaces a `-n` run leaves out; their items are recorded `skipped`.
+
 `ItemEvidence`, `DecodeEvidence`, `DumpEvidence`, `ListenerEvidence` and `UnreliableMessages` hold the evidence and redaction rules, so every reader decides the same way. [`testdata/conformance`](testdata/conformance) has bundles that every reader must decode alike.
 
 A rule violation in the archive makes it unreadable. A payload is different: decode YAML objects and JSON items through `DecodePayload` or `DecodeEvidence`, and one that fails the shared limits is an unusable item, a coverage gap, never an unreadable archive. A config dump is not decoded by this module. `DumpEvidence` checks its depth and node count (`DefaultDumpLimits`) and then hands its bytes to your Envoy parser, and `ListenerEvidence` turns what that parser could not read into a gap.
