@@ -1,5 +1,5 @@
 {
-  "intent": "Two listeners sections; the last does not decode, so a parser falls back to the first.",
+  "intent": "Two listeners sections; the last does not decode, and a parser does not fall back to the first.",
   "bundle": {
     "format": 1,
     "build": "v0.1.0",
@@ -413,13 +413,13 @@
       }
     ],
     "listeners": {
-      "used": 0,
+      "used": -1,
       "last": 1,
-      "decoded": true,
+      "decoded": false,
       "skipped": 0,
       "eligible": false,
       "complete": false,
-      "reason": "listeners from an earlier section"
+      "reason": "listeners section did not decode"
     },
     "check": {
       "incomplete": [],

@@ -47,7 +47,7 @@ var writerFixtures = []writerFixture{
 	{"listener-section-missing", "No listeners section; a routes section only.", &ListenerSections{Used: -1, Last: -1}},
 	{"listener-section-undecodable", "The only listeners section has dynamic_listeners as a string.", &ListenerSections{Used: -1, Last: 0}},
 	{"listener-null-entries", "A null static and a null dynamic listener entry next to valid ones.", &ListenerSections{Used: 0, Last: 0, Decoded: true, Skipped: 2}},
-	{"listener-last-section-fails", "Two listeners sections; the last does not decode, so a parser falls back to the first.", &ListenerSections{Used: 0, Last: 1, Decoded: true}},
+	{"listener-last-section-fails", "Two listeners sections; the last does not decode, and a parser does not fall back to the first.", &ListenerSections{Used: -1, Last: 1}},
 	{"listener-earlier-section-malformed", "An earlier listeners section with a malformed entry, then a valid last section.", &ListenerSections{Used: 1, Last: 1, Decoded: true}},
 	{"listener-malformed-and-error-state", "One listeners section: a malformed entry and a listener with error_state.", &ListenerSections{Used: 0, Last: 0, Decoded: true, Skipped: 1}},
 	{"dump-without-route-section", "A config dump with a listeners section and no routes section.", facts},
