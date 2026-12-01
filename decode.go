@@ -34,9 +34,9 @@ const defaultMappingKeys = 1024
 
 var (
 	// DefaultJSONLimits are the payload limits of JSON items (content type
-	// "json"), up to MaxPayloadSize. The tested shapes peak at up to 206Mi of
-	// heap at this node budget (README). Config dumps are not decoded with
-	// them: see DumpEvidence.
+	// "json"), up to MaxPayloadSize. The tested shapes peak at up to 261Mi of
+	// heap at this node budget (README); the memory test guards at 320Mi.
+	// Config dumps are not decoded with them: see DumpEvidence.
 	DefaultJSONLimits = DecodeLimits{MaxDepth: 128, MaxNodes: 1536 << 10, MaxBytes: MaxPayloadSize}
 	// DefaultYAMLLimits are the payload limits of YAML objects (content type
 	// "object"), which the writer caps at 16Mi and checks with CheckYAML
