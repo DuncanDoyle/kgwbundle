@@ -134,7 +134,7 @@ func TestDecodeClusterFilesShape(t *testing.T) {
 		{"served null", ServedPath, `null`, false},
 		{"served null failures", ServedPath, `{"resources":[],"failures":null}`, false},
 		{"served core resource", ServedPath, `{"resources":[{"group":"","version":"v1","resource":"pods","kind":"Pod","namespaced":false}],"failures":[]}`, true},
-		{"served resource without kind", ServedPath, `{"resources":[{"version":"v1","resource":"pods"}],"failures":[]}`, false},
+		{"served resource without kind", ServedPath, `{"resources":[{"group":"","version":"v1","resource":"pods","namespaced":true}],"failures":[]}`, false},
 		{"served resource without namespaced", ServedPath, `{"resources":[{"group":"","version":"v1","resource":"pods","kind":"Pod"}],"failures":[]}`, false},
 		{"served resource without group", ServedPath, `{"resources":[{"version":"v1","resource":"pods","kind":"Pod","namespaced":true}],"failures":[]}`, false},
 		{"served failure without status", ServedPath, `{"resources":[],"failures":[{"group":"g","version":"v1","reason":"r"}]}`, false},
@@ -148,9 +148,9 @@ func TestDecodeClusterFilesShape(t *testing.T) {
 		{"check empty item", CheckPath, `{"kind":"Check","item":{}}`, false},
 		{"check null installs", CheckPath, `{"kind":"Check","item":{"installs":null}}`, false},
 		{"check null", CheckPath, `null`, false},
-		{"check wrong kind", CheckPath, `{"kind":"Other","item":{"producer":{"kgwctl":"v","snellius":"v"}}}`, false},
+		{"check wrong kind", CheckPath, `{"kind":"Other","item":{"installs":[],"producer":{"kgwctl":"v","snellius":"v"}}}`, false},
 		{"check null item", CheckPath, `{"kind":"Check","item":null}`, false},
-		{"check producer without fields", CheckPath, `{"kind":"Check","item":{"producer":{}}}`, false},
+		{"check producer without fields", CheckPath, `{"kind":"Check","item":{"installs":[],"producer":{}}}`, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
