@@ -95,7 +95,8 @@ type Evidence struct {
 	Data []byte
 	// Usable means the item is evidence.
 	Usable bool
-	// Err is the decode error behind ReasonUndecodable, else nil.
+	// Err is the error behind ReasonUndecodable (a decode limit or syntax
+	// error) or ReasonInvalidPayload (wraps ErrInvalidPayload), else nil.
 	Err error
 }
 

@@ -1,6 +1,7 @@
 package kgwbundle
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 )
@@ -98,24 +99,37 @@ func invalid(ev Evidence, format string, args ...any) (Evidence, Reason) {
 }
 
 // DecodeServed decodes served.json through DecodeEvidence and checks its
-// shape: both lists present (empty is fine), every resource with version,
-// resource and kind, every failure with a status. On a non-empty Reason the
-// item is a coverage gap and Served is zero.
+// shape: both lists present (empty is fine), every resource with group and
+// namespaced present and a non-empty version, resource and kind, every
+// failure with a status. On a non-empty Reason the item is a coverage gap and
+// Served is zero.
 func DecodeServed(b *Bundle) (Served, Evidence, Reason) {
-	var s Served
-	ev, reason := DecodeEvidence(b, ServedPath, ContentJSON, &s)
+	// Pointers tell a missing group or namespaced from "" and false.
+	var raw struct {
+		Resources []struct {
+			Group      *string `json:"group"`
+			Version    string  `json:"version"`
+			Resource   string  `json:"resource"`
+			Kind       string  `json:"kind"`
+			Namespaced *bool   `json:"namespaced"`
+		} `json:"resources"`
+		Failures []DiscoveryFailure `json:"failures"`
+	}
+	ev, reason := DecodeEvidence(b, ServedPath, ContentJSON, &raw)
 	if reason != "" {
 		return Served{}, ev, reason
 	}
-	if s.Resources == nil || s.Failures == nil {
+	if raw.Resources == nil || raw.Failures == nil {
 		ev, reason = invalid(ev, "resources or failures missing")
 		return Served{}, ev, reason
 	}
-	for i, r := range s.Resources {
-		if r.Version == "" || r.Resource == "" || r.Kind == "" {
-			ev, reason = invalid(ev, "resource %d lacks version, resource or kind", i)
+	s := Served{Resources: make([]ServedResource, 0, len(raw.Resources)), Failures: raw.Failures}
+	for i, r := range raw.Resources {
+		if r.Group == nil || r.Namespaced == nil || r.Version == "" || r.Resource == "" || r.Kind == "" {
+			ev, reason = invalid(ev, "resource %d lacks group, version, resource, kind or namespaced", i)
 			return Served{}, ev, reason
 		}
+		s.Resources = append(s.Resources, ServedResource{Group: *r.Group, Version: r.Version, Resource: r.Resource, Kind: r.Kind, Namespaced: *r.Namespaced})
 	}
 	for i, f := range s.Failures {
 		if f.Status == "" {
@@ -150,14 +164,16 @@ func DecodeCRDs(b *Bundle) (CRDs, Evidence, Reason) {
 }
 
 // DecodeCheckProducer decodes the producer of the recorded check report
-// through DecodeEvidence. The report must be a Check envelope with an item
-// object, and a producer must name both versions. A usable report without a
-// producer, as kgwctl v0.1.x writes, returns nil and an empty Reason.
+// through DecodeEvidence. The report must be a Check envelope whose item has
+// an installs list (empty is fine), and a producer must name both versions. A
+// usable report without a producer, as kgwctl v0.1.x writes, returns nil and
+// an empty Reason.
 func DecodeCheckProducer(b *Bundle) (*Producer, Evidence, Reason) {
 	var env struct {
 		Kind string `json:"kind"`
 		Item *struct {
-			Producer *Producer `json:"producer"`
+			Installs []json.RawMessage `json:"installs"`
+			Producer *Producer         `json:"producer"`
 		} `json:"item"`
 	}
 	ev, reason := DecodeEvidence(b, CheckPath, ContentJSON, &env)
@@ -165,8 +181,8 @@ func DecodeCheckProducer(b *Bundle) (*Producer, Evidence, Reason) {
 		return nil, ev, reason
 	}
 	switch p := env.Item; {
-	case env.Kind != checkKind || p == nil:
-		ev, reason = invalid(ev, "kind %q, want a %s envelope with an item", env.Kind, checkKind)
+	case env.Kind != checkKind || p == nil || p.Installs == nil:
+		ev, reason = invalid(ev, "kind %q, want a %s envelope with an item and its installs", env.Kind, checkKind)
 	case p.Producer != nil && (p.Producer.Kgwctl == "" || p.Producer.Snellius == ""):
 		ev, reason = invalid(ev, "producer lacks kgwctl or snellius")
 	default:
