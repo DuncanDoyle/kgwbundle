@@ -24,11 +24,11 @@ if reason != "" {
 }
 ```
 
-The manifest scope's `outsideBound` lists the backend namespaces a `-n` run leaves out. It is a scope exclusion, shown but not a gap; no item records them. `outsideBoundOmitted` above zero marks the manifest clipped, like the other omission counters.
+The manifest scope's `outsideBound` lists the backend namespaces a `-n` run leaves out. It is a scope exclusion, shown but not a gap; no item records them. `outsideBoundOmitted` above zero marks the manifest clipped, like the other omission counters. A negative omission counter or member limit makes the manifest invalid, so a reader never reads it as "nothing cut".
 
 `redactions.json` can be cut in two ways. `filesOmitted` above zero drops whole files and marks it clipped. An entry with `findingsOmitted` above zero, or a malformed or repeated entry, lists a file only in part: `Bundle.RedactionsPartial` reports it, and `UnreliableMessages` treats that file alone as unreliable.
 
-The manifest's `proxyInventory` records the outcome of the run's proxy Pod list: `status` (`ok`, or the failed list's `denied`, `failed` or `timeout`) and `replicas`, the proxy replicas it kept. A failed list is also an item at `proxies` (`proxies/<namespace>` under `-n`), as before. Recording the success too lets a reader tell a successful empty list (`ok`, `0`) from a manifest that has no outcome at all, which is a gap. It survives bounding. Writers before module `v0.2.1` and format 0 don't record it.
+The manifest's `proxyInventory` records the outcome of the run's proxy Pod list: `status` (`ok`, or the failed list's `denied`, `failed` or `timeout`) and `replicas`, the proxy replicas it kept. A failed list is also an item at `proxies` (`proxies/<namespace>` under `-n`), as before. Recording the success too lets a reader tell a successful empty list (`ok`, `0`) from a manifest that has no outcome at all, which is a gap. `ProxyInventory.Valid` requires one of those statuses and an explicit `replicas` of at least zero: an absent, null or negative count proves nothing, so the outcome is invalid. It survives bounding. Writers before module `v0.2.1` and format 0 don't record it.
 
 `ItemEvidence`, `DecodeEvidence`, `DumpEvidence`, `ListenerEvidence` and `UnreliableMessages` hold the evidence and redaction rules, so every reader decides the same way. [`testdata/conformance`](testdata/conformance) has bundles that every reader must decode alike.
 

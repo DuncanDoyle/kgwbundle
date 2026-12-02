@@ -201,6 +201,20 @@ func TestManifestErrors(t *testing.T) {
 		{"newer format", []entry{file(ManifestFile, manifestJSON(t, Manifest{FormatVersion: 2}))}, ErrFormatTooNew},
 		{"manifest in a sub-directory", []entry{file("x/"+ManifestFile, manifestJSON(t, Manifest{}))}, ErrMissingManifest},
 	}
+	// A negative counter could hide a cut, so it makes the manifest invalid.
+	for _, item := range []string{
+		`"replicasOmitted":-1`, `"collectorsOmitted":-1`, `"itemsOmitted":-1`,
+		`"scope":{"installsOmitted":-1}`, `"scope":{"workloadNamespacesOmitted":-1}`, `"scope":{"outsideBoundOmitted":-1}`,
+		`"scope":{"installs":[{"namespace":"a","deployment":"b","discovery":{"mode":"all","selectorsOmitted":-1}}]}`,
+		`"scope":{"installs":[{"namespace":"a","deployment":"b","discovery":{"mode":"all","unwatchedOmitted":-1}}]}`,
+		`"memberLimit":{"limit":200000,"refused":-1}`, `"memberLimit":{"limit":-1,"refused":0}`,
+	} {
+		cases = append(cases, struct {
+			name    string
+			entries []entry
+			want    error
+		}{"negative " + item, []entry{file(ManifestFile, []byte(`{"kind":"BundleManifest","item":{"formatVersion":1,`+item+`}}`))}, ErrInvalidManifest})
+	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := read(t, tgz(t, tc.entries...), ReadOptions{})

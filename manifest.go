@@ -47,8 +47,23 @@ type ProxyInventory struct {
 	// denied, failed or timeout.
 	Status ItemStatus `json:"status"`
 	// Replicas counts the proxy replicas the list found and kept, before any
-	// were cut from Manifest.Replicas; 0 when the list failed.
-	Replicas int `json:"replicas"`
+	// were cut from Manifest.Replicas; 0 when the list failed. nil means the
+	// manifest has no count, which Valid refuses.
+	Replicas *int `json:"replicas"`
+}
+
+// Valid reports whether p is a usable outcome: a status the writer records
+// (ok, denied, failed or timeout) and an explicit count of at least zero. A
+// nil p is not valid. An invalid outcome proves nothing about the inventory.
+func (p *ProxyInventory) Valid() bool {
+	if p == nil || p.Replicas == nil || *p.Replicas < 0 {
+		return false
+	}
+	switch p.Status {
+	case ItemOK, ItemDenied, ItemFailed, ItemTimeout:
+		return true
+	}
+	return false
 }
 
 // MemberLimit is the writer's payload member limit and the items it refused

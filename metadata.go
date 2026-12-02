@@ -3,6 +3,9 @@ package kgwbundle
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
 	"unicode/utf8"
 )
 
@@ -92,6 +95,9 @@ func decodeManifest(data []byte, ok bool) (Manifest, MetaState, error) {
 	if err := json.Unmarshal(env.Item, &m); err != nil {
 		return Manifest{}, MetaState{}, ruleError(ErrInvalidManifest, "%s: %v", ManifestFile, err)
 	}
+	if err := nonNegativeCounters(m); err != nil {
+		return Manifest{}, MetaState{}, err
+	}
 	s := m.Scope
 	clipped := m.Truncated || m.ItemsOmitted > 0 || m.ReplicasOmitted > 0 || m.CollectorsOmitted > 0 ||
 		s.InstallsOmitted > 0 || s.WorkloadNamespacesOmitted > 0 || s.OutsideBoundOmitted > 0
@@ -99,6 +105,28 @@ func decodeManifest(data []byte, ok bool) (Manifest, MetaState, error) {
 		clipped = clipped || in.Discovery.SelectorsOmitted > 0 || in.Discovery.UnwatchedOmitted > 0
 	}
 	return m, MetaState{Present: true, Valid: true, Clipped: clipped}, nil
+}
+
+// nonNegativeCounters refuses a manifest with a negative omission counter or
+// member limit: a reader that checks a counter for zero would take it as no cut.
+func nonNegativeCounters(m Manifest) error {
+	s := m.Scope
+	counters := map[string]int{
+		"replicasOmitted": m.ReplicasOmitted, "collectorsOmitted": m.CollectorsOmitted, "itemsOmitted": m.ItemsOmitted,
+		"scope.installsOmitted": s.InstallsOmitted, "scope.workloadNamespacesOmitted": s.WorkloadNamespacesOmitted,
+		"scope.outsideBoundOmitted": s.OutsideBoundOmitted,
+		"memberLimit.limit":         m.MemberLimit.Limit, "memberLimit.refused": m.MemberLimit.Refused,
+	}
+	for i, in := range s.Installs {
+		counters[fmt.Sprintf("scope.installs[%d].discovery.selectorsOmitted", i)] = in.Discovery.SelectorsOmitted
+		counters[fmt.Sprintf("scope.installs[%d].discovery.unwatchedOmitted", i)] = in.Discovery.UnwatchedOmitted
+	}
+	for _, name := range slices.Sorted(maps.Keys(counters)) {
+		if counters[name] < 0 {
+			return ruleError(ErrInvalidManifest, "%s is %d", name, counters[name])
+		}
+	}
+	return nil
 }
 
 // rawFinding and rawFile decode one redactions.json entry with every
