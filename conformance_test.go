@@ -95,6 +95,10 @@ type bundleSummary struct {
 	API apiJSON `json:"api"`
 	// Scope is the manifest's resolved scope, outsideBound included.
 	Scope Scope `json:"scope"`
+	// ProxyInventory is the manifest's proxy inventory outcome; null when absent.
+	ProxyInventory *ProxyInventory `json:"proxyInventory"`
+	// RedactionsPartial is Bundle.RedactionsPartial.
+	RedactionsPartial bool `json:"redactionsPartial"`
 }
 
 // apiJSON is the typed JSON items as the module reads them; evidence is the
@@ -230,6 +234,7 @@ func summarize(b *Bundle, f writerFixture) *bundleSummary {
 		Format: m.FormatVersion, Build: m.Build.Version, Finalization: b.Finalization(), Missing: b.Missing(), Scope: m.Scope,
 		Metadata: map[string]metaJSON{}, StatusCounts: map[ItemStatus]int{}, Unlisted: b.Unlisted(),
 		Records: []recordJSON{}, Collectors: []collectorJSON{}, Replicas: []replicaJSON{},
+		ProxyInventory: m.ProxyInventory, RedactionsPartial: b.RedactionsPartial(),
 	}
 	for _, name := range MetadataFiles {
 		st := b.Metadata(name)

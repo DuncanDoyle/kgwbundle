@@ -106,3 +106,28 @@ func TestMemberLimits(t *testing.T) {
 		t.Errorf("FormatVersion = %d", FormatVersion)
 	}
 }
+
+// TestProxyInventory reads the proxy inventory outcome, and its absence, which
+// tells a manifest without it from a successful empty list.
+func TestProxyInventory(t *testing.T) {
+	for _, tc := range []struct {
+		item string
+		want *ProxyInventory
+	}{
+		{`{"formatVersion":1,"proxyInventory":{"status":"ok","replicas":0}}`, &ProxyInventory{Status: ItemOK}},
+		{`{"formatVersion":1,"proxyInventory":{"status":"denied","replicas":0}}`, &ProxyInventory{Status: ItemDenied}},
+		{`{"formatVersion":1,"proxyInventory":{"status":"ok","replicas":3}}`, &ProxyInventory{Status: ItemOK, Replicas: 3}},
+		{`{"formatVersion":1}`, nil},
+	} {
+		b := mustRead(t, tgz(t, file(ManifestFile, []byte(`{"schemaVersion":"v1alpha1","kind":"BundleManifest","item":`+tc.item+`}`))))
+		got := b.Manifest().ProxyInventory
+		if (got == nil) != (tc.want == nil) || got != nil && *got != *tc.want {
+			t.Errorf("%s: proxyInventory = %+v, want %+v", tc.item, got, tc.want)
+		}
+	}
+	// Written back, the outcome keeps a zero replica count.
+	out, err := json.Marshal(Manifest{FormatVersion: 1, ProxyInventory: &ProxyInventory{Status: ItemOK}})
+	if err != nil || !bytes.Contains(out, []byte(`"proxyInventory":{"status":"ok","replicas":0}`)) {
+		t.Errorf("marshal = %s, %v", out, err)
+	}
+}

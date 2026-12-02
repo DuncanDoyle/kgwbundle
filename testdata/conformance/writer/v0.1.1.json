@@ -408,6 +408,8 @@
         "default",
         "kgateway-system"
       ]
-    }
+    },
+    "proxyInventory": null,
+    "redactionsPartial": false
   }
 }

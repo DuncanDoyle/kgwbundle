@@ -34,6 +34,21 @@ type Manifest struct {
 	Truncated         bool `json:"truncated,omitempty"`
 	// MemberLimit records the writer's member limit; it survives bounding.
 	MemberLimit MemberLimit `json:"memberLimit,omitzero"`
+	// ProxyInventory is the outcome of listing the proxy Pods. Absent in
+	// format 0, from writers before module v0.2.1, and when no inventory ran.
+	// It survives bounding.
+	ProxyInventory *ProxyInventory `json:"proxyInventory,omitempty"`
+}
+
+// ProxyInventory is the outcome of the run's proxy Pod list. A failed list
+// is also an item record at "proxies", or "proxies/<namespace>" under -n.
+type ProxyInventory struct {
+	// Status is ok when the list succeeded, else the status of its record:
+	// denied, failed or timeout.
+	Status ItemStatus `json:"status"`
+	// Replicas counts the proxy replicas the list found and kept, before any
+	// were cut from Manifest.Replicas; 0 when the list failed.
+	Replicas int `json:"replicas"`
 }
 
 // MemberLimit is the writer's payload member limit and the items it refused

@@ -520,6 +520,11 @@
       "outsideBound": [
         "backend"
       ]
-    }
+    },
+    "proxyInventory": {
+      "status": "ok",
+      "replicas": 0
+    },
+    "redactionsPartial": false
   }
 }

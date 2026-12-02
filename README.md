@@ -28,6 +28,8 @@ The manifest scope's `outsideBound` lists the backend namespaces a `-n` run leav
 
 `redactions.json` can be cut in two ways. `filesOmitted` above zero drops whole files and marks it clipped. An entry with `findingsOmitted` above zero, or a malformed or repeated entry, lists a file only in part: `Bundle.RedactionsPartial` reports it, and `UnreliableMessages` treats that file alone as unreliable.
 
+The manifest's `proxyInventory` records the outcome of the run's proxy Pod list: `status` (`ok`, or the failed list's `denied`, `failed` or `timeout`) and `replicas`, the proxy replicas it kept. A failed list is also an item at `proxies` (`proxies/<namespace>` under `-n`), as before. Recording the success too lets a reader tell a successful empty list (`ok`, `0`) from a manifest that has no outcome at all, which is a gap. It survives bounding. Writers before module `v0.2.1` and format 0 don't record it.
+
 `ItemEvidence`, `DecodeEvidence`, `DumpEvidence`, `ListenerEvidence` and `UnreliableMessages` hold the evidence and redaction rules, so every reader decides the same way. [`testdata/conformance`](testdata/conformance) has bundles that every reader must decode alike.
 
 A rule violation in the archive makes it unreadable. A payload is different: decode YAML objects and JSON items through `DecodePayload` or `DecodeEvidence`, and one that fails the shared limits is an unusable item, a coverage gap, never an unreadable archive. A config dump is not decoded by this module. `DumpEvidence` checks its depth and node count (`DefaultDumpLimits`) and then hands its bytes to your Envoy parser, and `ListenerEvidence` turns what that parser could not read into a gap.

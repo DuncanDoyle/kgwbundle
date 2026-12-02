@@ -585,6 +585,11 @@
         "default",
         "kgateway-system"
       ]
-    }
+    },
+    "proxyInventory": {
+      "status": "ok",
+      "replicas": 1
+    },
+    "redactionsPartial": false
   }
 }

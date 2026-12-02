@@ -89,6 +89,8 @@
         "producer": null
       }
     },
-    "scope": {}
+    "scope": {},
+    "proxyInventory": null,
+    "redactionsPartial": false
   }
 }
