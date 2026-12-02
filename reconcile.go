@@ -93,6 +93,21 @@ func newBundle(a archive) (*Bundle, error) {
 	return b, nil
 }
 
+// RedactionsPartial reports whether a valid redactions.json lists some file
+// only in part: an entry with findingsOmitted above zero, or a malformed or
+// repeated entry. Whole files cut are MetaState.Clipped instead.
+func (b *Bundle) RedactionsPartial() bool {
+	if len(b.badRedacted) > 0 {
+		return true
+	}
+	for _, f := range b.redacted {
+		if f.FindingsOmitted > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // Redacted returns the redactions.json entry of path, and false when the
 // file is not listed, its entry is malformed or listed twice, or
 // redactions.json is missing or invalid.

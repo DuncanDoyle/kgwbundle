@@ -97,3 +97,36 @@ func TestUnreliableMessages(t *testing.T) {
 		t.Error("a file without a record is reliable")
 	}
 }
+
+// TestRedactionsPartial reports a footer that lists some file only in part,
+// which Clipped (whole files cut) does not cover.
+func TestRedactionsPartial(t *testing.T) {
+	const obj = "resources/gateway.networking.k8s.io/HTTPRoute/ns/r.yaml"
+	entry := `{"path":"` + obj + `","findings":[{"rule":"key-name","location":"spec.x","count":1}]`
+	for _, tc := range []struct {
+		name   string
+		footer string
+		want   bool
+	}{
+		{"whole", `{"files":[` + entry + `}],"filesOmitted":0}`, false},
+		{"no files", `{"files":[],"filesOmitted":0}`, false},
+		{"findings omitted", `{"files":[` + entry + `,"findingsOmitted":2}],"filesOmitted":0}`, true},
+		{"findings omitted, zero", `{"files":[` + entry + `,"findingsOmitted":0}],"filesOmitted":0}`, false},
+		{"malformed entry", `{"files":[{"path":"` + obj + `","findings":[7]}],"filesOmitted":0}`, true},
+		{"entry listed twice", `{"files":[` + entry + `},` + entry + `}],"filesOmitted":0}`, true},
+		// Whole files cut are Clipped, not partial.
+		{"files omitted", `{"files":[` + entry + `}],"filesOmitted":3}`, false},
+		{"invalid", `{`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := Manifest{FormatVersion: 1}
+			b := mustRead(t, tgz(t, file(ManifestFile, manifestJSON(t, m)), file(RedactionsFile, []byte(tc.footer))))
+			if got := b.RedactionsPartial(); got != tc.want {
+				t.Errorf("RedactionsPartial = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	if b := mustRead(t, tgz(t, file(ManifestFile, manifestJSON(t, Manifest{FormatVersion: 1})))); b.RedactionsPartial() {
+		t.Error("a missing redactions.json reads as partial")
+	}
+}
