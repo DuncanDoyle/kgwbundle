@@ -497,11 +497,11 @@ func foundScope() Scope {
 		Detection: &Detection{Status: DetectionComplete, Rejected: n(0), Observed: w,
 			WatchSelectors: []WatchSelector{{Detector: "kgateway", Selector: "app=kgateway"}}},
 		Found: []FoundInstall{
-			{Namespace: "kgateway-system", Deployment: "kgateway", UID: "d1", Generation: 2, ObservedGeneration: 2,
+			{ID: "kgateway-system/kgateway", Namespace: "kgateway-system", Deployment: "kgateway", UID: "d1", Generation: 2, ObservedGeneration: 2,
 				PodSelector: "app=kgateway", Detector: "kgateway", ControllerNames: []string{"kgateway.dev/kgateway"}, Selected: true,
 				Discovery: DiscoveryScope{Mode: "all"}, ScopeSource: ScopeFromPod, ScopePod: &PodRef{Name: "kgateway-1", UID: "p1"},
 				Pods: []FoundPod{{Name: "kgateway-1", UID: "p1", PodTemplateHash: "abc", Ready: true}}},
-			{Namespace: "other", Deployment: "kgateway", UID: "d2", Generation: 1, Discovery: DiscoveryScope{Mode: "unknown"},
+			{ID: "custom-id", Namespace: "other", Deployment: "kgateway", UID: "d2", Generation: 1, Discovery: DiscoveryScope{Mode: "unknown"},
 				ScopeSource: ScopeFromProvider, ScopeProvider: "downstream"},
 		},
 	}
@@ -556,6 +556,12 @@ func TestInstallDetection(t *testing.T) {
 		{"foundOmitted malformed", func(g map[string]any) { g["scope"].(map[string]any)["foundOmitted"] = "0" }, ReasonFoundUnknown},
 		{"found entry without UID", func(g map[string]any) {
 			delete(g["scope"].(map[string]any)["found"].([]any)[0].(map[string]any), "uid")
+		}, ReasonFoundUnknown},
+		{"found entry without id", func(g map[string]any) {
+			delete(g["scope"].(map[string]any)["found"].([]any)[1].(map[string]any), "id")
+		}, ReasonFoundUnknown},
+		{"found entry with an empty id", func(g map[string]any) {
+			g["scope"].(map[string]any)["found"].([]any)[0].(map[string]any)["id"] = ""
 		}, ReasonFoundUnknown},
 		{"found empty", func(g map[string]any) { g["scope"].(map[string]any)["found"] = []any{} }, ""},
 		{"found entry without generation", func(g map[string]any) {

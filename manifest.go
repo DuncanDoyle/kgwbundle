@@ -261,6 +261,9 @@ type WatchSelector struct {
 // FoundInstall is one install detection resolved, as detection saw it.
 // Label values in it follow GuaranteeLabelsMarked.
 type FoundInstall struct {
+	// ID is the install ID detection resolved, the ID that --install and
+	// the recorded check report use. A found install without it is invalid.
+	ID         string `json:"id"`
 	Namespace  string `json:"namespace"`
 	Deployment string `json:"deployment"`
 	// UID is the Deployment's UID.

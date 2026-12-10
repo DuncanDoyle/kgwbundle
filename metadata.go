@@ -489,15 +489,15 @@ func (d *Detection) valid() bool {
 	return false
 }
 
-// invalidFound reports whether a found install lacks its Deployment's
-// namespace, name, UID or generation, or a known scope source.
+// invalidFound reports whether a found install lacks its ID, its
+// Deployment's namespace, name, UID or generation, or a known scope source.
 func invalidFound(f FoundInstall) bool { return !f.valid() }
 
-// valid checks that a found install names its Deployment and a known scope
-// source, with the Pod of a pod-sourced scope among its Pods.
+// valid checks that a found install has an ID, names its Deployment and a
+// known scope source, with the Pod of a pod-sourced scope among its Pods.
 func (f FoundInstall) valid() bool {
 	// A dropped generation must never read as a rolled-out Deployment.
-	if f.Namespace == "" || f.Deployment == "" || f.UID == "" || f.Generation < 1 {
+	if f.ID == "" || f.Namespace == "" || f.Deployment == "" || f.UID == "" || f.Generation < 1 {
 		return false
 	}
 	switch f.ScopeSource {
