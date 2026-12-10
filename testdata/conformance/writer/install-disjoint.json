@@ -1,0 +1,754 @@
+{
+  "intent": "Two installs each watching one namespace, --install kgw-a: both found, one selected. Its routes have no status.",
+  "bundle": {
+    "format": 1,
+    "build": "v0.1.0",
+    "finalization": "complete",
+    "missing": null,
+    "metadata": {
+      "errors.txt": {
+        "present": true,
+        "valid": true,
+        "clipped": false
+      },
+      "manifest.json": {
+        "present": true,
+        "valid": true,
+        "clipped": false
+      },
+      "redactions.json": {
+        "present": true,
+        "valid": true,
+        "clipped": false
+      },
+      "run.log": {
+        "present": true,
+        "valid": true,
+        "clipped": false
+      }
+    },
+    "omissions": {
+      "items": 0,
+      "replicas": 0,
+      "collectors": 0,
+      "lists": 0,
+      "found": 0,
+      "truncated": false,
+      "memberLimit": {
+        "limit": 200000,
+        "refused": 0
+      }
+    },
+    "collectors": [
+      {
+        "name": "resources",
+        "status": "ok"
+      },
+      {
+        "name": "workloads",
+        "status": "ok"
+      },
+      {
+        "name": "install",
+        "status": "ok"
+      },
+      {
+        "name": "version",
+        "status": "ok"
+      },
+      {
+        "name": "api",
+        "status": "ok"
+      },
+      {
+        "name": "check",
+        "status": "ok"
+      },
+      {
+        "name": "logs",
+        "status": "ok"
+      },
+      {
+        "name": "controller-metrics",
+        "status": "ok"
+      },
+      {
+        "name": "proxy-metrics",
+        "status": "ok"
+      },
+      {
+        "name": "proxy-admin",
+        "status": "ok"
+      }
+    ],
+    "statusCounts": {
+      "failed": 1,
+      "ok": 23
+    },
+    "records": [
+      {
+        "path": "resources/gateway.networking.k8s.io/Gateway/team-a/web.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l10",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "resources/gateway.networking.k8s.io/GatewayClass/_cluster/kgateway.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l11",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "resources/gateway.networking.k8s.io/HTTPRoute/team-a/web.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l12",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/kgw-a/deployments.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l22",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/kgw-a/endpointslices.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l28",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/kgw-a/events.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l30",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/kgw-a/namespace.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/kgw-a/pods.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l24",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/kgw-a/services.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l26",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/team-a/deployments.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l23",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/team-a/endpointslices.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l29",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/team-a/events.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l31",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/team-a/namespace.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/team-a/pods.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l25",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "workloads/team-a/services.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l27",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "install/_cluster/kgateway.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l32",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "install/kgw-a/kgateway.yaml",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 1,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "cluster/version.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable"
+      },
+      {
+        "path": "cluster/crds.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "list l33",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "cluster/served.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "check/check.json",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "unreliableMessages": false,
+        "evidence": "usable"
+      },
+      {
+        "path": "controller/kgw-a/kgateway-7d9f8b6c5-0/logs/kgateway.log",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "controller/kgw-a/kgateway-7d9f8b6c5-0/metrics.txt",
+        "status": "ok",
+        "committed": true,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0,
+        "identity": "verified",
+        "unreliableMessages": false,
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
+      },
+      {
+        "path": "proxies/team-a/web-6f7c9d8b4-ax0",
+        "status": "failed",
+        "reason": "proxy Pod has no gateway.kgateway.dev/gateway-full-name annotation: identity unverified, not captured",
+        "committed": false,
+        "consistent": true,
+        "truncated": false,
+        "redactions": 0
+      }
+    ],
+    "unlisted": null,
+    "replicas": [
+      {
+        "namespace": "kgw-a",
+        "pod": "kgateway-7d9f8b6c5-0",
+        "role": "controller",
+        "identity": "selector"
+      },
+      {
+        "namespace": "team-a",
+        "pod": "web-6f7c9d8b4-ax0",
+        "role": "proxy",
+        "identity": "unverified",
+        "dump": {
+          "usable": false,
+          "reason": "no record",
+          "endpointsCaptured": false
+        }
+      }
+    ],
+    "check": {
+      "incomplete": [],
+      "installs": [
+        {
+          "state": "unknown",
+          "counts": {
+            "error": 0,
+            "warning": 2,
+            "info": 3
+          }
+        }
+      ]
+    },
+    "api": {
+      "served": {
+        "evidence": "usable",
+        "resources": 94,
+        "failures": []
+      },
+      "crds": {
+        "evidence": "usable",
+        "crds": [
+          {
+            "name": "backendtlspolicies.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "gatewayclasses.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1",
+              "v1beta1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "gateways.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1",
+              "v1beta1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "grpcroutes.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "httproutes.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1",
+              "v1beta1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "listenersets.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "referencegrants.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1",
+              "v1beta1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "tcproutes.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "tlsroutes.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "udproutes.gateway.networking.k8s.io",
+            "servedVersions": [
+              "v1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "xbackends.gateway.networking.x-k8s.io",
+            "servedVersions": [
+              "v1alpha1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "xbackendtrafficpolicies.gateway.networking.x-k8s.io",
+            "servedVersions": [
+              "v1alpha1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "xlistenersets.gateway.networking.x-k8s.io",
+            "servedVersions": [
+              "v1alpha1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "xmeshes.gateway.networking.x-k8s.io",
+            "servedVersions": [
+              "v1alpha1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          },
+          {
+            "name": "xtelemetrypolicies.gateway.networking.x-k8s.io",
+            "servedVersions": [
+              "v1alpha1"
+            ],
+            "bundleVersion": "v1.7.0",
+            "channel": "standard"
+          }
+        ]
+      },
+      "producer": {
+        "evidence": "usable",
+        "producer": {
+          "kgwctl": "v0.1.0",
+          "snellius": "v0.10.0"
+        }
+      }
+    },
+    "scope": {
+      "installs": [
+        {
+          "namespace": "kgw-a",
+          "deployment": "kgateway",
+          "chosen": "flag",
+          "metricsPort": 9092,
+          "discovery": {
+            "mode": "selectors",
+            "selectors": [
+              "kubernetes.io/metadata.name=team-a"
+            ],
+            "source": "snellius M-4 (interim): KGW_DISCOVERY_NAMESPACE_SELECTORS on pod",
+            "unwatched": [
+              "acme-all",
+              "backend",
+              "default",
+              "kgateway-system",
+              "kgw-a",
+              "kgw-b",
+              "kgw-clip",
+              "kgw-or",
+              "kube-node-lease",
+              "kube-public",
+              "kube-system",
+              "team-b",
+              "team-c"
+            ]
+          }
+        }
+      ],
+      "workloadNamespaces": [
+        "kgw-a",
+        "team-a"
+      ],
+      "detection": {
+        "status": "complete",
+        "rejected": 0,
+        "observed": {
+          "start": "2026-01-02T03:04:05Z",
+          "end": "2026-01-02T03:04:05Z"
+        },
+        "watchSelectors": [
+          {
+            "detector": "kgateway",
+            "selector": "kgateway=kgateway"
+          }
+        ]
+      },
+      "found": [
+        {
+          "namespace": "kgw-a",
+          "deployment": "kgateway",
+          "uid": "2ed2c013-f7c3-4aca-85a7-92db4a746685",
+          "generation": 1,
+          "observedGeneration": 1,
+          "podSelector": "kgateway=kgateway",
+          "detector": "kgateway",
+          "controllerNames": [
+            "kgateway.dev/kgateway"
+          ],
+          "selected": true,
+          "discovery": {
+            "mode": "selectors",
+            "selectors": [
+              "kubernetes.io/metadata.name=team-a"
+            ],
+            "source": "snellius M-4 (interim): KGW_DISCOVERY_NAMESPACE_SELECTORS on pod",
+            "unwatched": [
+              "acme-all",
+              "backend",
+              "default",
+              "kgateway-system",
+              "kgw-a",
+              "kgw-b",
+              "kgw-clip",
+              "kgw-or",
+              "kube-node-lease",
+              "kube-public",
+              "kube-system",
+              "team-b",
+              "team-c"
+            ]
+          },
+          "scopeSource": "pod",
+          "scopePod": {
+            "name": "kgateway-7d9f8b6c5-0",
+            "uid": "3d1f103b-9856-4da7-8c49-8d9f069867da"
+          },
+          "pods": [
+            {
+              "name": "kgateway-7d9f8b6c5-0",
+              "uid": "3d1f103b-9856-4da7-8c49-8d9f069867da",
+              "ready": true
+            }
+          ]
+        },
+        {
+          "namespace": "kgw-b",
+          "deployment": "kgateway",
+          "uid": "587b2cd9-734e-42ef-b43a-4f1866e9e647",
+          "generation": 1,
+          "observedGeneration": 1,
+          "podSelector": "kgateway=kgateway",
+          "detector": "kgateway",
+          "controllerNames": [
+            "kgateway.dev/kgateway"
+          ],
+          "discovery": {
+            "mode": "selectors",
+            "selectors": [
+              "kubernetes.io/metadata.name=team-b"
+            ],
+            "source": "snellius M-4 (interim): KGW_DISCOVERY_NAMESPACE_SELECTORS on pod",
+            "unwatched": [
+              "acme-all",
+              "backend",
+              "default",
+              "kgateway-system",
+              "kgw-a",
+              "kgw-b",
+              "kgw-clip",
+              "kgw-or",
+              "kube-node-lease",
+              "kube-public",
+              "kube-system",
+              "team-a",
+              "team-c"
+            ]
+          },
+          "scopeSource": "pod",
+          "scopePod": {
+            "name": "kgateway-7d9f8b6c5-0",
+            "uid": "177cea7e-aa88-4aac-88d3-6440590276ab"
+          },
+          "pods": [
+            {
+              "name": "kgateway-7d9f8b6c5-0",
+              "uid": "177cea7e-aa88-4aac-88d3-6440590276ab",
+              "ready": true
+            }
+          ]
+        }
+      ]
+    },
+    "proxyInventory": {
+      "status": "ok",
+      "replicas": 1
+    },
+    "redactionsPartial": false,
+    "guarantees": [
+      "install-detection",
+      "labels-marked",
+      "lists"
+    ],
+    "lists": [
+      "l1 gateway.kgateway.dev/v1alpha1/backends all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l2 gateway.kgateway.dev/v1alpha1/backendconfigpolicies all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l3 gateway.kgateway.dev/v1alpha1/directresponses all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l4 gateway.kgateway.dev/v1alpha1/gatewayextensions all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l5 gateway.kgateway.dev/v1alpha1/gatewayparameters all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l6 gateway.kgateway.dev/v1alpha1/listenerpolicies all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l7 gateway.kgateway.dev/v1alpha1/trafficpolicies all-namespaces filtered members 0/0: empty list cannot prove emptiness",
+      "l8 gateway.networking.k8s.io/v1/backendtlspolicies all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l9 gateway.networking.k8s.io/v1/grpcroutes all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l10 gateway.networking.k8s.io/v1/gateways all-namespaces filtered members 1/1: proven",
+      "l11 gateway.networking.k8s.io/v1/gatewayclasses cluster complete members 1/1: proven",
+      "l12 gateway.networking.k8s.io/v1/httproutes all-namespaces filtered members 1/1: proven",
+      "l13 gateway.networking.k8s.io/v1/listenersets all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l14 gateway.networking.k8s.io/v1/referencegrants all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l15 gateway.networking.k8s.io/v1/tcproutes all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l16 gateway.networking.k8s.io/v1/tlsroutes all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l17 gateway.networking.k8s.io/v1/udproutes all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l18 gateway.networking.x-k8s.io/v1alpha1/xbackends all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l19 gateway.networking.x-k8s.io/v1alpha1/xbackendtrafficpolicies all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l20 gateway.networking.x-k8s.io/v1alpha1/xlistenersets all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l21 gateway.networking.x-k8s.io/v1alpha1/xtelemetrypolicies all-namespaces complete members 0/0: empty list cannot prove emptiness",
+      "l22 apps/v1/deployments namespace/kgw-a complete members 1/1: proven",
+      "l23 apps/v1/deployments namespace/team-a complete members 1/1: proven",
+      "l24 v1/pods namespace/kgw-a complete members 1/1: proven",
+      "l25 v1/pods namespace/team-a complete members 1/1: proven",
+      "l26 v1/services namespace/kgw-a complete members 1/1: proven",
+      "l27 v1/services namespace/team-a complete members 1/1: proven",
+      "l28 discovery.k8s.io/v1/endpointslices namespace/kgw-a complete members 1/1: proven",
+      "l29 discovery.k8s.io/v1/endpointslices namespace/team-a complete members 1/1: proven",
+      "l30 v1/events namespace/kgw-a filtered members 1/1: proven",
+      "l31 v1/events namespace/team-a filtered members 1/1: proven",
+      "l32 gateway.networking.k8s.io/v1/gatewayclasses cluster complete members 1/1: proven",
+      "l33 apiextensions.k8s.io/v1/customresourcedefinitions cluster filtered members 1/1: proven"
+    ],
+    "installDetection": {
+      "reason": "usable",
+      "whole": [
+        "kgw-a/kgateway",
+        "kgw-b/kgateway"
+      ]
+    },
+    "findings": [
+      "kgw-a.kgateway KGWUI-004 warning compare absent",
+      "kgw-a.kgateway KGWUI-004 warning compare absent",
+      "kgw-a.kgateway KGWUI-003 info compare absent",
+      "kgw-a.kgateway KGWUI-003 info compare absent",
+      "kgw-a.kgateway KGWUI-003 info compare absent"
+    ]
+  }
+}

@@ -31,6 +31,8 @@
       "items": 0,
       "replicas": 0,
       "collectors": 0,
+      "lists": 0,
+      "found": 0,
       "truncated": false,
       "memberLimit": {
         "limit": 200000,
@@ -91,7 +93,9 @@
         "truncated": false,
         "redactions": 1,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l20",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "resources/gateway.networking.k8s.io/GatewayClass/_cluster/kgateway.yaml",
@@ -101,7 +105,9 @@
         "truncated": false,
         "redactions": 1,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l21",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "resources/gateway.networking.k8s.io/HTTPRoute/default/cross.yaml",
@@ -111,7 +117,9 @@
         "truncated": false,
         "redactions": 1,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l22",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "resources/gateway.networking.k8s.io/HTTPRoute/default/example.yaml",
@@ -121,7 +129,9 @@
         "truncated": false,
         "redactions": 1,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l22",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/default/deployments.yaml",
@@ -131,7 +141,9 @@
         "truncated": false,
         "redactions": 0,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l42",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/default/endpointslices.yaml",
@@ -141,7 +153,9 @@
         "truncated": false,
         "redactions": 1,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l48",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/default/events.yaml",
@@ -151,7 +165,9 @@
         "truncated": false,
         "redactions": 0,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l50",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/default/namespace.yaml",
@@ -161,7 +177,9 @@
         "truncated": false,
         "redactions": 0,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/default/pods.yaml",
@@ -171,7 +189,9 @@
         "truncated": false,
         "redactions": 0,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l44",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/default/services.yaml",
@@ -181,7 +201,9 @@
         "truncated": false,
         "redactions": 1,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l46",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/kgateway-system/deployments.yaml",
@@ -191,7 +213,9 @@
         "truncated": false,
         "redactions": 1,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l43",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/kgateway-system/endpointslices.yaml",
@@ -201,7 +225,9 @@
         "truncated": false,
         "redactions": 0,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l49",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/kgateway-system/events.yaml",
@@ -211,7 +237,9 @@
         "truncated": false,
         "redactions": 0,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l51",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/kgateway-system/namespace.yaml",
@@ -221,7 +249,9 @@
         "truncated": false,
         "redactions": 0,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/kgateway-system/pods.yaml",
@@ -231,7 +261,9 @@
         "truncated": false,
         "redactions": 2,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l45",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "workloads/kgateway-system/services.yaml",
@@ -241,7 +273,9 @@
         "truncated": false,
         "redactions": 0,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l47",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "install/_cluster/kgateway.yaml",
@@ -251,7 +285,9 @@
         "truncated": false,
         "redactions": 1,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l52",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "install/kgateway-system/kgateway.yaml",
@@ -261,7 +297,9 @@
         "truncated": false,
         "redactions": 1,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "cluster/version.json",
@@ -281,7 +319,9 @@
         "truncated": false,
         "redactions": 0,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "list l53",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "cluster/served.json",
@@ -291,7 +331,9 @@
         "truncated": false,
         "redactions": 0,
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "check/check.json",
@@ -312,7 +354,9 @@
         "redactions": 0,
         "identity": "verified",
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       },
       {
         "path": "controller/kgateway-system/kgateway-7d9f8b6c5-abcde/metrics.txt",
@@ -323,7 +367,9 @@
         "redactions": 0,
         "identity": "verified",
         "unreliableMessages": false,
-        "evidence": "usable"
+        "evidence": "usable",
+        "membership": "independent",
+        "window": "2026-01-02T03:04:05Z/2026-01-02T03:04:05Z"
       }
     ],
     "unlisted": null,
@@ -495,7 +541,7 @@
         "evidence": "usable",
         "producer": {
           "kgwctl": "v0.1.0",
-          "snellius": "v0.9.0"
+          "snellius": "v0.10.0"
         }
       }
     },
@@ -519,12 +565,123 @@
       ],
       "outsideBound": [
         "backend"
+      ],
+      "detection": {
+        "status": "complete",
+        "rejected": 0,
+        "observed": {
+          "start": "2026-01-02T03:04:05Z",
+          "end": "2026-01-02T03:04:05Z"
+        },
+        "watchSelectors": [
+          {
+            "detector": "kgateway",
+            "selector": "kgateway=kgateway"
+          }
+        ]
+      },
+      "found": [
+        {
+          "namespace": "kgateway-system",
+          "deployment": "kgateway",
+          "uid": "6c0ee9df-27a4-420d-b383-bcba5685c571",
+          "generation": 1,
+          "observedGeneration": 1,
+          "podSelector": "kgateway=kgateway",
+          "detector": "kgateway",
+          "controllerNames": [
+            "kgateway.dev/kgateway"
+          ],
+          "selected": true,
+          "discovery": {
+            "mode": "all",
+            "source": "snellius M-4 (interim): KGW_DISCOVERY_NAMESPACE_SELECTORS on pod"
+          },
+          "scopeSource": "pod",
+          "scopePod": {
+            "name": "kgateway-7d9f8b6c5-abcde",
+            "uid": "ae6b1c84-9b8f-41e6-9c69-293a1fc3a7b8"
+          },
+          "pods": [
+            {
+              "name": "kgateway-7d9f8b6c5-abcde",
+              "uid": "ae6b1c84-9b8f-41e6-9c69-293a1fc3a7b8",
+              "ready": true
+            }
+          ]
+        }
       ]
     },
     "proxyInventory": {
       "status": "ok",
       "replicas": 0
     },
-    "redactionsPartial": false
+    "redactionsPartial": false,
+    "guarantees": [
+      "install-detection",
+      "labels-marked",
+      "lists"
+    ],
+    "lists": [
+      "l1 gateway.kgateway.dev/v1alpha1/backends namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l2 gateway.kgateway.dev/v1alpha1/backends namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l3 gateway.kgateway.dev/v1alpha1/backendconfigpolicies namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l4 gateway.kgateway.dev/v1alpha1/backendconfigpolicies namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l5 gateway.kgateway.dev/v1alpha1/directresponses namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l6 gateway.kgateway.dev/v1alpha1/directresponses namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l7 gateway.kgateway.dev/v1alpha1/gatewayextensions namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l8 gateway.kgateway.dev/v1alpha1/gatewayextensions namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l9 gateway.kgateway.dev/v1alpha1/gatewayparameters namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l10 gateway.kgateway.dev/v1alpha1/gatewayparameters namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l11 gateway.kgateway.dev/v1alpha1/listenerpolicies namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l12 gateway.kgateway.dev/v1alpha1/listenerpolicies namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l13 gateway.kgateway.dev/v1alpha1/trafficpolicies namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l14 gateway.kgateway.dev/v1alpha1/trafficpolicies namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l15 gateway.networking.k8s.io/v1/backendtlspolicies namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l16 gateway.networking.k8s.io/v1/backendtlspolicies namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l17 gateway.networking.k8s.io/v1/grpcroutes namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l18 gateway.networking.k8s.io/v1/grpcroutes namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l19 gateway.networking.k8s.io/v1/gateways namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l20 gateway.networking.k8s.io/v1/gateways namespace/kgateway-system complete members 1/1: proven",
+      "l21 gateway.networking.k8s.io/v1/gatewayclasses cluster complete members 1/1: proven",
+      "l22 gateway.networking.k8s.io/v1/httproutes namespace/default complete members 2/2: proven",
+      "l23 gateway.networking.k8s.io/v1/httproutes namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l24 gateway.networking.k8s.io/v1/listenersets namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l25 gateway.networking.k8s.io/v1/listenersets namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l26 gateway.networking.k8s.io/v1/referencegrants namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l27 gateway.networking.k8s.io/v1/referencegrants namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l28 gateway.networking.k8s.io/v1/tcproutes namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l29 gateway.networking.k8s.io/v1/tcproutes namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l30 gateway.networking.k8s.io/v1/tlsroutes namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l31 gateway.networking.k8s.io/v1/tlsroutes namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l32 gateway.networking.k8s.io/v1/udproutes namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l33 gateway.networking.k8s.io/v1/udproutes namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l34 gateway.networking.x-k8s.io/v1alpha1/xbackends namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l35 gateway.networking.x-k8s.io/v1alpha1/xbackends namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l36 gateway.networking.x-k8s.io/v1alpha1/xbackendtrafficpolicies namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l37 gateway.networking.x-k8s.io/v1alpha1/xbackendtrafficpolicies namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l38 gateway.networking.x-k8s.io/v1alpha1/xlistenersets namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l39 gateway.networking.x-k8s.io/v1alpha1/xlistenersets namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l40 gateway.networking.x-k8s.io/v1alpha1/xtelemetrypolicies namespace/default complete members 0/0: empty list cannot prove emptiness",
+      "l41 gateway.networking.x-k8s.io/v1alpha1/xtelemetrypolicies namespace/kgateway-system complete members 0/0: empty list cannot prove emptiness",
+      "l42 apps/v1/deployments namespace/default complete members 1/1: proven",
+      "l43 apps/v1/deployments namespace/kgateway-system complete members 1/1: proven",
+      "l44 v1/pods namespace/default complete members 1/1: proven",
+      "l45 v1/pods namespace/kgateway-system complete members 1/1: proven",
+      "l46 v1/services namespace/default complete members 1/1: proven",
+      "l47 v1/services namespace/kgateway-system complete members 1/1: proven",
+      "l48 discovery.k8s.io/v1/endpointslices namespace/default complete members 1/1: proven",
+      "l49 discovery.k8s.io/v1/endpointslices namespace/kgateway-system complete members 1/1: proven",
+      "l50 v1/events namespace/default filtered members 1/1: proven",
+      "l51 v1/events namespace/kgateway-system filtered members 1/1: proven",
+      "l52 gateway.networking.k8s.io/v1/gatewayclasses cluster complete members 1/1: proven",
+      "l53 apiextensions.k8s.io/v1/customresourcedefinitions cluster filtered members 1/1: proven"
+    ],
+    "installDetection": {
+      "reason": "usable",
+      "whole": [
+        "kgateway-system/kgateway"
+      ]
+    }
   }
 }

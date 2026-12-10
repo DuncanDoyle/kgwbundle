@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // update rewrites the conformance summaries and the hostile archives.
@@ -62,8 +64,33 @@ var writerFixtures = []writerFixture{
 	{"partial-discovery", "Discovery reports batch/v1 stale: served.json lists it as a failure and the api collector is partial.", facts},
 	{"outside-bound", "-n default with a route whose backend is in namespace backend: the scope names it, no item records it.", facts},
 	{"identity-changed", "The proxy Pod was replaced during its capture: identity changed.", nil},
+	{"install-selector-clipped", "A competing install with a 305-byte selector, clipped to 256: its scope is not whole.", facts},
+	{"install-selector-omitted", "A competing install with 65 OR alternatives; the only match is omitted: its scope is not whole.", facts},
+	{"install-match-all-competitor", "A competing install of another controller name with a match-all selector: whole.", facts},
+	{"install-disjoint", "Two installs each watching one namespace, --install kgw-a: both found, one selected. Its routes have no status.", nil},
+	{"install-overlap-other-names", "A competing install watching the Gateway's namespace, with another controller name.", facts},
+	{"install-overlap-same-names", "A competing install watching the Gateway's namespace, with kgateway's controller name (KGWUI-009).", facts},
+	{"install-rejected-candidate", "Detection rejected a candidate: no competitor can be ruled out.", facts},
+	{"install-input-unavailable", "The detector's Pod list failed: detection incomplete, reason failed (KGWUI-008).", facts},
+	{"install-mid-rollout", "A competing install at generation 2, observed 1: old Pods, one terminating, and a new one not Ready.", facts},
+	{"install-pods-outside-watch", "A competing install whose Pod no detector watches: no Pods, scope from the template.", facts},
+	{"install-pod-other-watch", "An acme Pod held only through kgateway's watch, attributed to the acme install.", facts},
+	{"install-provider-scope", "An acme install whose scope comes from a registered provider.", facts},
+	{"contract-024", "KGWUI-024 contract: the class, one claiming install, the Gateway, and a controller sample with the warm_withheld series.", facts},
+	{"contract-024-control", "The KGWUI-024 contract fixture without the withheld series.", facts},
+	{"downstream-collector", "A downstream collector writes an object: no list and no window; every built-in list is complete or filtered.", facts},
+	{"check-compare", "A recorded KGWUI-005 with its compare key and reason.", nil},
+	{"v0.2.x", "The clean bundle from a module v0.2.x writer: format 1 without the writer facts.", facts},
 	{"v0.1.1", "A bundle from kgwctl v0.1.1: format 0.", facts},
 }
+
+// olderWriters are the writer fixtures from writers before the writer facts.
+var olderWriters = []string{"v0.2.x", "v0.1.1"}
+
+// withFindings are the writer fixtures whose recorded report holds findings
+// on purpose; every other fixture has none, so no finding masks a gap.
+var withFindings = map[string]bool{"install-disjoint": true, "install-overlap-same-names": true,
+	"install-input-unavailable": true, "contract-024": true, "check-compare": true}
 
 // summary is the expected reader result of one conformance archive.
 type summary struct {
@@ -99,6 +126,72 @@ type bundleSummary struct {
 	ProxyInventory *ProxyInventory `json:"proxyInventory"`
 	// RedactionsPartial is Bundle.RedactionsPartial.
 	RedactionsPartial bool `json:"redactionsPartial"`
+	// Guarantees are the manifest's guarantees.
+	Guarantees []string `json:"guarantees"`
+	// Lists is one line per valid list outcome with what ProveList decides;
+	// null when the bundle has no usable list facts.
+	Lists []string `json:"lists"`
+	// Detection is what InstallDetection and SelectorsWhole decide.
+	Detection detectionJSON `json:"installDetection"`
+	// Findings is one line per recorded finding, from DecodeCheckFindings.
+	Findings []string `json:"findings,omitempty"`
+}
+
+// detectionJSON is the InstallDetection reason, or "usable", and the found
+// installs, as namespace/deployment, whose discovery scope is whole.
+type detectionJSON struct {
+	Reason string   `json:"reason"`
+	Whole  []string `json:"whole"`
+}
+
+// listLine is one list outcome and what ProveList decides, such as
+// "l1 v1/pods namespace/a complete members 1/1: proven".
+func listLine(b *Bundle, l List) string {
+	o := l.Outcome
+	gvr := o.Version + "/" + o.Resource
+	if o.Group != "" {
+		gvr = o.Group + "/" + gvr
+	}
+	domain := string(o.Domain)
+	if o.Namespace != "" {
+		domain += "/" + o.Namespace
+	}
+	status := string(o.Status)
+	if o.Reason != "" {
+		status += " " + string(o.Reason)
+	}
+	members := "-"
+	if o.Members != nil {
+		members = fmt.Sprintf("%d/%d", len(l.Members), *o.Members)
+	}
+	_, reason := b.ProveList(o.ID)
+	s := fmt.Sprintf("%s %s %s %s members %s: %s", o.ID, gvr, domain, status, members, cmp.Or(string(reason), "proven"))
+	if l.Fallback {
+		s += ", fallback"
+	}
+	return s
+}
+
+// factsSummary fills the writer facts of s from b.
+func factsSummary(b *Bundle, s *bundleSummary) {
+	s.Guarantees = b.Manifest().Guarantees
+	if lists, ok := b.Lists(); ok {
+		s.Lists = []string{}
+		for _, l := range lists {
+			s.Lists = append(s.Lists, listLine(b, l))
+		}
+	}
+	_, found, reason := b.InstallDetection()
+	s.Detection = detectionJSON{Reason: cmp.Or(string(reason), "usable"), Whole: []string{}}
+	for _, f := range found {
+		if b.SelectorsWhole(f.Discovery) {
+			s.Detection.Whole = append(s.Detection.Whole, f.Namespace+"/"+f.Deployment)
+		}
+	}
+	fs, _, _ := DecodeCheckFindings(b)
+	for _, f := range fs {
+		s.Findings = append(s.Findings, fmt.Sprintf("%s %s %s compare %s", f.Install, f.Code, f.Severity, f.CompareState))
+	}
 }
 
 // apiJSON is the typed JSON items as the module reads them; evidence is the
@@ -133,7 +226,8 @@ func apiSummary(b *Bundle) apiJSON {
 
 // checkJSON is the part of a recorded check report that decides exit codes.
 type checkJSON struct {
-	Incomplete []string `json:"incomplete"`
+	// Incomplete are the report's inputs that were not ok, as written.
+	Incomplete []json.RawMessage `json:"incomplete"`
 	Installs   []struct {
 		State  string `json:"state"`
 		Counts struct {
@@ -158,7 +252,7 @@ func recordedCheck(t *testing.T, b *Bundle) *checkJSON {
 		t.Fatalf("check/check.json: %v", err)
 	}
 	if env.Item.Incomplete == nil {
-		env.Item.Incomplete = []string{}
+		env.Item.Incomplete = []json.RawMessage{}
 	}
 	return &env.Item
 }
@@ -173,6 +267,8 @@ type omissionsJSON struct {
 	Items       int         `json:"items"`
 	Replicas    int         `json:"replicas"`
 	Collectors  int         `json:"collectors"`
+	Lists       int         `json:"lists"`
+	Found       int         `json:"found"`
 	Truncated   bool        `json:"truncated"`
 	MemberLimit MemberLimit `json:"memberLimit"`
 }
@@ -197,6 +293,10 @@ type recordJSON struct {
 	// Evidence is the reason for a committed record, or "usable": from
 	// DecodeEvidence for the content types it decodes, else ItemEvidence.
 	Evidence string `json:"evidence,omitempty"`
+	// Membership is Record.Membership, with the list ID for MembershipList.
+	Membership string `json:"membership,omitempty"`
+	// Window is ReadWindow as "start/end" in RFC 3339, when it answers.
+	Window string `json:"window,omitempty"`
 }
 
 type replicaJSON struct {
@@ -241,7 +341,8 @@ func summarize(b *Bundle, f writerFixture) *bundleSummary {
 		s.Metadata[name] = metaJSON(st)
 	}
 	o := b.Omissions()
-	s.Omissions = omissionsJSON{Items: o.Items, Replicas: o.Replicas, Collectors: o.Collectors, Truncated: o.Truncated, MemberLimit: o.MemberLimit}
+	s.Omissions = omissionsJSON{Items: o.Items, Replicas: o.Replicas, Collectors: o.Collectors, Lists: o.Lists, Found: o.Found,
+		Truncated: o.Truncated, MemberLimit: o.MemberLimit}
 	for _, c := range b.Collectors() {
 		s.Collectors = append(s.Collectors, collectorJSON{Name: c.Name, Status: c.Status, Reason: c.Reason})
 	}
@@ -267,6 +368,15 @@ func summarize(b *Bundle, f writerFixture) *bundleSummary {
 					_, reason = DecodeEvidence(b, r.Path, r.ContentType, new(any))
 				}
 				rj.Evidence = cmp.Or(string(reason), "usable")
+				if w, ok := b.ReadWindow(r.Path); ok {
+					rj.Window = w.Start.Format(time.RFC3339Nano) + "/" + w.End.Format(time.RFC3339Nano)
+				}
+			}
+			if r.Membership != MembershipUnknown {
+				rj.Membership = string(r.Membership)
+				if r.Membership == MembershipList {
+					rj.Membership += " " + r.List
+				}
 			}
 			s.Records = append(s.Records, rj)
 		}
@@ -288,6 +398,7 @@ func summarize(b *Bundle, f writerFixture) *bundleSummary {
 		s.Listeners = &listenerSummaryJSON{Used: l.Used, Last: l.Last, Decoded: l.Decoded, Skipped: l.Skipped,
 			Eligible: v.Eligible, Complete: v.Complete, Reason: v.Reason}
 	}
+	factsSummary(b, s)
 	return s
 }
 
@@ -308,10 +419,10 @@ func TestConformanceWriter(t *testing.T) {
 			got.Bundle.Check = recordedCheck(t, b)
 			got.Bundle.API = apiSummary(b)
 			checkAPI(t, b.Manifest().FormatVersion, got.Bundle.API)
-			// No fixture means to carry a recorded finding, so none masks a gap.
+			// Only withFindings fixtures carry a recorded finding, so none masks a gap.
 			if c := got.Bundle.Check; c == nil {
 				t.Error("no committed check report")
-			} else {
+			} else if !withFindings[f.name] {
 				for _, in := range c.Installs {
 					if in.Counts.Error+in.Counts.Warning > 0 {
 						t.Errorf("recorded findings: %+v", in.Counts)

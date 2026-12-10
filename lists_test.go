@@ -615,13 +615,13 @@ func TestLabelsAndSelectors(t *testing.T) {
 	}
 }
 
-// TestOlderBundlesFactsUnknown reads every writer conformance fixture, from
-// kgwctl v0.1.1 (format 0) and module v0.2.x writers: each new fact reads
+// TestOlderBundlesFactsUnknown reads the writer conformance fixtures from
+// kgwctl v0.1.1 (format 0) and a module v0.2.x writer: each new fact reads
 // unknown, never "none".
 func TestOlderBundlesFactsUnknown(t *testing.T) {
-	for _, f := range writerFixtures {
-		t.Run(f.name, func(t *testing.T) {
-			data, err := os.ReadFile(filepath.Join(writerDir, f.name+".tar.gz"))
+	for _, name := range olderWriters {
+		t.Run(name, func(t *testing.T) {
+			data, err := os.ReadFile(filepath.Join(writerDir, name+".tar.gz"))
 			if err != nil {
 				t.Fatal(err)
 			}

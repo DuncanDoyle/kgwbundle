@@ -40,6 +40,26 @@ Member names are compared ignoring case by Unicode simple case folding, as `stri
 
 Changes are additive within a major version, and readers ignore unknown fields. A manifest without `formatVersion` is format 0 (kgwctl `v0.1.x`).
 
+## Writer facts
+
+From module `v0.3.0` a writer records facts that offline analysis needs, each behind a guarantee in `Manifest.Guarantees`. `Bundle.Guaranteed` reports one. A fact without its guarantee is unknown, so a reader tells an older writer from a writer that found nothing. Writers before `v0.3.0` and format 0 record none of them. A malformed new field makes its fact unknown and leaves the manifest readable; `listsOmitted` or `foundOmitted` above zero clips the manifest, like the other omission counters.
+
+- `lists` covers list outcomes and read windows. `Bundle.Lists` returns the valid outcomes, each with its committed members, and whether the bundle has usable list facts at all. `ProveList` decides whether one list proves its population: a `complete` or `filtered` outcome whose committed members and decoded entries match the writer's counts and the identity check of its shape. An empty list proves its domain empty only for the built-in kinds `EmptyListProvable` names, never for a custom resource. `List.Fallback` says whether a failed list allows another read of the same objects. `Record.Membership` tells a list member from an independent read; an item with neither is unknown. `ReadWindow` returns an item's own window or its list's, on the writer's clock; `capturedAt` is never a read time.
+- `install-detection` covers what install detection saw. `InstallDetection` returns it with an empty reason only when detection is complete, no candidate was rejected and the found installs are present and not cut. These conditions are necessary, not sufficient: whether they rule out a competing install is the consumer's rule.
+- `labels-marked` means every rewritten `metadata.labels` value holds `RedactionMarker`, so `LabelRewritten` tells the API server's values from rewritten ones. `SelectorsWhole` reports whether a discovery scope is recorded whole enough to use for assignment.
+
+```go
+if lists, ok := b.Lists(); ok {
+	for _, l := range lists {
+		if _, reason := b.ProveList(l.Outcome.ID); reason != "" {
+			// Not proven: the list holds what it holds, and says nothing about what is absent.
+		}
+	}
+}
+w, ok := b.ReadWindow("controller/kgateway-system/kgateway-abc/metrics.txt")
+_, found, reason := b.InstallDetection()
+```
+
 ## Limits
 
 The limits are part of the format version.

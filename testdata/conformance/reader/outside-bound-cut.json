@@ -31,6 +31,8 @@
       "items": 0,
       "replicas": 0,
       "collectors": 0,
+      "lists": 0,
+      "found": 0,
       "truncated": false,
       "memberLimit": {
         "limit": 200000,
@@ -78,6 +80,12 @@
       "outsideBoundOmitted": 3
     },
     "proxyInventory": null,
-    "redactionsPartial": false
+    "redactionsPartial": false,
+    "guarantees": null,
+    "lists": null,
+    "installDetection": {
+      "reason": "fact not guaranteed by the writer",
+      "whole": []
+    }
   }
 }

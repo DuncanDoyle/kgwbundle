@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -42,12 +43,12 @@ var wantWarning = RecordedFinding{Install: "ns.kgw", ID: "f1", Code: "KGWUI-005"
 	Resource: &ResourceRef{Group: "apps", Kind: "Deployment", Namespace: "ns", Name: "kgw"}, Message: "m"}
 
 // TestDecodeCheckFixtures reads the recorded report of a format 0 bundle
-// (kgwctl v0.1.1) and of a v0.2.x writer: usable, no findings.
+// (kgwctl v0.1.1), a v0.2.x writer and the current writer: usable, no findings.
 func TestDecodeCheckFixtures(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		producer bool
-	}{{"v0.1.1", false}, {"clean", true}} {
+	}{{"v0.1.1", false}, {"v0.2.x", true}, {"clean", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			data, err := os.ReadFile(filepath.Join(writerDir, tc.name+".tar.gz"))
 			if err != nil {
@@ -65,6 +66,23 @@ func TestDecodeCheckFixtures(t *testing.T) {
 				t.Errorf("findings = %+v, %q", fs, reason)
 			}
 		})
+	}
+}
+
+// TestDecodeCheckCompareFixture reads a writer-produced KGWUI-005 whose
+// compare key and reason survived the pattern pass.
+func TestDecodeCheckCompareFixture(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(writerDir, "check-compare.tar.gz"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs, _, reason := DecodeCheckFindings(mustRead(t, data))
+	i := slices.IndexFunc(fs, func(f RecordedFinding) bool { return f.Code == "KGWUI-005" })
+	if reason != "" || i < 0 {
+		t.Fatalf("findings %+v, %q; want a KGWUI-005", fs, reason)
+	}
+	if f := fs[i]; f.Severity != SeverityError || f.CompareState != ComparePresent || f.CompareKey == "" || LabelRewritten(f.CompareKey) {
+		t.Errorf("finding %+v, want an error with a usable compare key", f)
 	}
 }
 
