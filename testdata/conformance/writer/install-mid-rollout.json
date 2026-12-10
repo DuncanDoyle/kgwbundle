@@ -670,7 +670,7 @@
           "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "954050d5-3a6c-4129-a981-cad6945f53d2",
+          "uid": "b2403d34-4fee-4251-8e0f-c04c3ad95540",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -686,12 +686,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-abcde",
-            "uid": "a9913af2-beca-4a18-a45c-bdfff6a092a7"
+            "uid": "4aa5ba25-72ee-4abe-8be6-87b7f4458ead"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-abcde",
-              "uid": "a9913af2-beca-4a18-a45c-bdfff6a092a7",
+              "uid": "4aa5ba25-72ee-4abe-8be6-87b7f4458ead",
               "ready": true
             }
           ]
@@ -700,7 +700,7 @@
           "id": "kgw-roll.kgateway",
           "namespace": "kgw-roll",
           "deployment": "kgateway",
-          "uid": "144d0957-3648-4e4a-9d76-4b643613c2e3",
+          "uid": "23c4202d-cba8-4620-97e6-2e1bda683c5b",
           "generation": 2,
           "observedGeneration": 1,
           "podSelector": "app=kgw-roll",
@@ -738,25 +738,25 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-a-0",
-            "uid": "1b871b87-96c5-42b9-bcad-b79860bbb48d"
+            "uid": "4d31a47e-2f8a-4f86-80f5-355f3ef823a0"
           },
           "pods": [
             {
               "name": "kgateway-a-0",
-              "uid": "1b871b87-96c5-42b9-bcad-b79860bbb48d",
+              "uid": "4d31a47e-2f8a-4f86-80f5-355f3ef823a0",
               "podTemplateHash": "aaa",
               "ready": true,
               "terminating": true
             },
             {
               "name": "kgateway-a-1",
-              "uid": "2840302d-c933-48f1-a099-4b03fceb691f",
+              "uid": "f7c2a6ad-3564-4f15-867b-e8dbbb95815f",
               "podTemplateHash": "aaa",
               "ready": true
             },
             {
               "name": "kgateway-b-0",
-              "uid": "2c67bd55-5534-40eb-a39d-fad3fe011204",
+              "uid": "263c06f6-13c9-4676-95f5-7dc0d97ce303",
               "podTemplateHash": "bbb"
             }
           ]

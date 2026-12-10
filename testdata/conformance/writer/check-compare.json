@@ -345,7 +345,8 @@
         "committed": false,
         "consistent": true,
         "truncated": false,
-        "redactions": 0
+        "redactions": 0,
+        "membership": "independent"
       },
       {
         "path": "proxies/kgateway-system/http-6f7c9d8b4-ax0",
@@ -569,7 +570,7 @@
           "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "39b85487-3949-416e-9406-ea900e57da8a",
+          "uid": "809b6302-4f2d-4f5e-9c45-2595b4cb2441",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -585,12 +586,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-abcde",
-            "uid": "5893f838-1f0e-4b42-a5ee-87ccc408ded9"
+            "uid": "a13d57be-f3eb-4380-8694-2184c75a402d"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-abcde",
-              "uid": "5893f838-1f0e-4b42-a5ee-87ccc408ded9"
+              "uid": "a13d57be-f3eb-4380-8694-2184c75a402d"
             }
           ]
         }
