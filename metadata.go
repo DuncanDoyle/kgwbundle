@@ -449,6 +449,10 @@ const (
 	// ReasonFoundAmbiguous means two found installs share an ID, so the ID
 	// names neither for assignment or comparison.
 	ReasonFoundAmbiguous Reason = "found install ID ambiguous"
+	// ReasonFoundIDRedacted means a found install's ID holds RedactionMarker:
+	// the writer's pattern pass rewrote it, as it rewrites the recorded check
+	// report, so the ID cannot join check findings or name an install.
+	ReasonFoundIDRedacted Reason = "found install ID redacted"
 	// ReasonRejected means detection rejected candidates, which might be
 	// competitors.
 	ReasonRejected Reason = "install detection rejected candidates"
@@ -458,8 +462,8 @@ const (
 // found, and an empty Reason when the conditions hold without which no
 // consumer may rule out a competing install: GuaranteeInstallDetection, a
 // valid detection that is complete with no rejected candidate, and Found
-// present, well-formed, not cut and with a distinct ID per install. These
-// are necessary, not sufficient;
+// present, well-formed, not cut and with a distinct, unredacted ID per
+// install. These are necessary, not sufficient;
 // whether the facts suffice is the consumer's rule. A non-empty Reason still
 // returns what decoded, for coverage.
 func (b *Bundle) InstallDetection() (*Detection, []FoundInstall, Reason) {
@@ -475,6 +479,8 @@ func (b *Bundle) InstallDetection() (*Detection, []FoundInstall, Reason) {
 		return s.Detection, s.Found, ReasonFoundUnknown
 	case sharedID(s.Found):
 		return s.Detection, s.Found, ReasonFoundAmbiguous
+	case slices.ContainsFunc(s.Found, func(f FoundInstall) bool { return strings.Contains(f.ID, RedactionMarker) }):
+		return s.Detection, s.Found, ReasonFoundIDRedacted
 	case *s.Detection.Rejected != 0:
 		return s.Detection, s.Found, ReasonRejected
 	}

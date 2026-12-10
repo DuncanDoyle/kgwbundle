@@ -567,6 +567,9 @@ func TestInstallDetection(t *testing.T) {
 			found := g["scope"].(map[string]any)["found"].([]any)
 			found[1].(map[string]any)["id"] = found[0].(map[string]any)["id"]
 		}, ReasonFoundAmbiguous},
+		{"found id redacted", func(g map[string]any) {
+			g["scope"].(map[string]any)["found"].([]any)[1].(map[string]any)["id"] = "sk-" + RedactionMarker
+		}, ReasonFoundIDRedacted},
 		{"found empty", func(g map[string]any) { g["scope"].(map[string]any)["found"] = []any{} }, ""},
 		{"found entry without generation", func(g map[string]any) {
 			delete(g["scope"].(map[string]any)["found"].([]any)[1].(map[string]any), "generation")

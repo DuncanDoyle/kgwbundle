@@ -263,6 +263,8 @@ type WatchSelector struct {
 type FoundInstall struct {
 	// ID is the install ID detection resolved, the ID that --install and
 	// the recorded check report use. A found install without it is invalid.
+	// It gets the pattern pass, as the check report does; an ID that holds
+	// RedactionMarker cannot join check findings (ReasonFoundIDRedacted).
 	ID         string `json:"id"`
 	Namespace  string `json:"namespace"`
 	Deployment string `json:"deployment"`
