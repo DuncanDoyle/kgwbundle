@@ -90,8 +90,9 @@ const (
 	// written before kgwctl recorded one.
 	CompareAbsent CompareState = "absent"
 	// CompareUnusable means compare is there but cannot be used: null, not
-	// an object, written twice, without a non-empty string key, with a
-	// reason that is not a string, or with a key or reason that holds
+	// an object, written twice in the finding, without a non-empty string
+	// key, with a reason that is not a string, with key or reason written in
+	// two cases (key and Key), or with a key or reason that holds
 	// RedactionMarker. The finding itself stays valid.
 	CompareUnusable CompareState = "unusable"
 )
@@ -115,9 +116,10 @@ func DecodeCheckFindings(b *Bundle) ([]RecordedFinding, Evidence, Reason) {
 // valid when DecodeCheckProducer accepts it, its schema version is
 // kgwctl.kgateway.dev/v1alpha1 or v1alpha2, its item has the shape
 // CheckReportShape describes, every finding has a known severity and each
-// install's stored counts equal its findings. A bad compare of a finding never makes the report invalid; it
-// makes that finding's CompareState CompareUnusable. On a non-empty Reason
-// the report is a coverage gap and CheckReport is zero.
+// install's stored counts equal its findings. A bad compare of a finding
+// never makes the report invalid; it makes that finding's CompareState
+// CompareUnusable. On a non-empty Reason the report is a coverage gap and
+// CheckReport is zero.
 func DecodeCheck(b *Bundle) (CheckReport, Evidence, Reason) {
 	producer, ev, reason := DecodeCheckProducer(b)
 	if reason != "" {
@@ -229,7 +231,8 @@ func compareOf(raw json.RawMessage) (CompareState, string, string) {
 	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
 		return CompareUnusable, "", ""
 	}
-	// Exactly one key and at most one reason, in any case, as strings.
+	// Names folded by case: key and Key both present is unusable. An exact
+	// repeat is not detected; the map keeps the last value.
 	var keys, reasons []json.RawMessage
 	for name, v := range fields {
 		switch jsonFoldKey(name) {
