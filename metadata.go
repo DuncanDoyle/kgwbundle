@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -100,7 +101,8 @@ func decodeManifest(data []byte, ok bool) (Manifest, MetaState, error) {
 	}
 	s := m.Scope
 	clipped := m.Truncated || m.ItemsOmitted > 0 || m.ReplicasOmitted > 0 || m.CollectorsOmitted > 0 ||
-		s.InstallsOmitted > 0 || s.WorkloadNamespacesOmitted > 0 || s.OutsideBoundOmitted > 0
+		s.InstallsOmitted > 0 || s.WorkloadNamespacesOmitted > 0 || s.OutsideBoundOmitted > 0 ||
+		m.ListsOmitted > 0 || s.FoundOmitted > 0
 	for _, in := range s.Installs {
 		clipped = clipped || in.Discovery.SelectorsOmitted > 0 || in.Discovery.UnwatchedOmitted > 0
 	}
@@ -259,6 +261,236 @@ func hasTruncationLine(data []byte) bool {
 		if bytes.HasPrefix(line, []byte(TruncationPrefix)) && bytes.HasSuffix(line, []byte("]")) {
 			return true
 		}
+	}
+	return false
+}
+
+// The fields that format 1 added in module v0.3.0 decode leniently: a
+// malformed one makes only its fact unknown, never the manifest unreadable.
+// The UnmarshalJSON methods below take them out of the strict decode and
+// mark the ones that fail.
+
+// isNull reports whether raw is the JSON null.
+func isNull(raw json.RawMessage) bool { return bytes.Equal(bytes.TrimSpace(raw), []byte("null")) }
+
+// counter decodes a non-negative count; absent is zero, and false means
+// malformed.
+func counter(raw json.RawMessage) (int, bool) {
+	var n int
+	if raw == nil {
+		return 0, true
+	}
+	if isNull(raw) || json.Unmarshal(raw, &n) != nil || n < 0 {
+		return 0, false
+	}
+	return n, true
+}
+
+// UnmarshalJSON decodes a manifest item. Malformed guarantees read as none;
+// malformed lists or listsOmitted make the list facts unknown.
+func (m *Manifest) UnmarshalJSON(data []byte) error {
+	type plain Manifest
+	aux := struct {
+		*plain
+		Guarantees   json.RawMessage `json:"guarantees"`
+		Lists        json.RawMessage `json:"lists"`
+		ListsOmitted json.RawMessage `json:"listsOmitted"`
+	}{plain: (*plain)(m)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	m.Guarantees, m.Lists, m.listsBad = nil, nil, false
+	if aux.Guarantees != nil && json.Unmarshal(aux.Guarantees, &m.Guarantees) != nil {
+		m.Guarantees = nil
+	}
+	if aux.Lists != nil && (isNull(aux.Lists) || json.Unmarshal(aux.Lists, &m.Lists) != nil) {
+		m.Lists, m.listsBad = nil, true
+	}
+	var ok bool
+	if m.ListsOmitted, ok = counter(aux.ListsOmitted); !ok {
+		m.listsBad = true
+	}
+	return nil
+}
+
+// UnmarshalJSON decodes an item. A malformed or empty list, or a malformed,
+// incomplete or reversed observed window, is marked; Record.Membership and
+// Bundle.ReadWindow then read unknown.
+func (it *Item) UnmarshalJSON(data []byte) error {
+	type plain Item
+	aux := struct {
+		*plain
+		List     json.RawMessage `json:"list"`
+		Observed json.RawMessage `json:"observed"`
+	}{plain: (*plain)(it)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	it.List, it.Observed, it.listBad, it.observedBad = "", Observed{}, false, false
+	if aux.List != nil && (isNull(aux.List) || json.Unmarshal(aux.List, &it.List) != nil || it.List == "") {
+		it.List, it.listBad = "", true
+	}
+	if aux.Observed != nil && (isNull(aux.Observed) || json.Unmarshal(aux.Observed, &it.Observed) != nil || !it.Observed.valid()) {
+		it.Observed, it.observedBad = Observed{}, true
+	}
+	return nil
+}
+
+// UnmarshalJSON decodes a scope. A malformed detection, found or
+// foundOmitted field is marked; Bundle.InstallDetection then reads unknown.
+func (s *Scope) UnmarshalJSON(data []byte) error {
+	type plain Scope
+	aux := struct {
+		*plain
+		Detection    json.RawMessage `json:"detection"`
+		Found        json.RawMessage `json:"found"`
+		FoundOmitted json.RawMessage `json:"foundOmitted"`
+	}{plain: (*plain)(s)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	s.Detection, s.Found, s.detectionBad, s.foundBad = nil, nil, false, false
+	if aux.Detection != nil && (isNull(aux.Detection) || json.Unmarshal(aux.Detection, &s.Detection) != nil) {
+		s.Detection, s.detectionBad = nil, true
+	}
+	if aux.Found != nil && (isNull(aux.Found) || json.Unmarshal(aux.Found, &s.Found) != nil) {
+		s.Found, s.foundBad = nil, true
+	}
+	var ok bool
+	if s.FoundOmitted, ok = counter(aux.FoundOmitted); !ok {
+		s.foundBad = true
+	}
+	return nil
+}
+
+// UnmarshalJSON decodes a discovery scope. A malformed selectorsClipped is
+// marked; Bundle.SelectorsWhole then reports false.
+func (d *DiscoveryScope) UnmarshalJSON(data []byte) error {
+	type plain DiscoveryScope
+	aux := struct {
+		*plain
+		SelectorsClipped json.RawMessage `json:"selectorsClipped"`
+	}{plain: (*plain)(d)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	var ok bool
+	d.SelectorsClipped, ok = counter(aux.SelectorsClipped)
+	d.clippedBad = !ok
+	return nil
+}
+
+// Guaranteed reports whether the manifest carries guarantee g, such as
+// GuaranteeLists.
+func (b *Bundle) Guaranteed(g string) bool { return slices.Contains(b.manifest.Guarantees, g) }
+
+// RedactionMarker is the text every redaction rule that can rewrite a
+// metadata.labels value leaves in it.
+const RedactionMarker = "[redacted]"
+
+// LabelRewritten reports whether redaction rewrote a metadata.labels value.
+// Under GuaranteeLabelsMarked every rewritten value holds RedactionMarker,
+// and since "[" and "]" are not valid in a label value, any other value is
+// exactly the API server's.
+func LabelRewritten(value string) bool { return strings.Contains(value, RedactionMarker) }
+
+// Rendered selectors with a fixed meaning.
+const (
+	// SelectorMatchAll is an empty selector, which matches everything.
+	SelectorMatchAll = "<none>"
+	// SelectorError is a selector that could not be rendered.
+	SelectorError = "<error>"
+)
+
+// SelectorsWhole reports whether d's selectors are recorded whole, which a
+// discovery scope needs before a consumer uses it for assignment: the
+// bundle carries GuaranteeLabelsMarked, no selector was omitted or clipped
+// (with a well-formed clipped count), and none holds RedactionMarker or is
+// SelectorError. It does not parse the selectors; one that does not parse
+// makes the scope unusable too, and SelectorMatchAll matches everything.
+func (b *Bundle) SelectorsWhole(d DiscoveryScope) bool {
+	if !b.Guaranteed(GuaranteeLabelsMarked) || d.clippedBad || d.SelectorsOmitted != 0 || d.SelectorsClipped != 0 {
+		return false
+	}
+	for _, sel := range d.Selectors {
+		if sel == SelectorError || LabelRewritten(sel) {
+			return false
+		}
+	}
+	return true
+}
+
+// Reasons of InstallDetection. Each means no consumer may rule out a
+// competing install.
+const (
+	// ReasonNotGuaranteed means the manifest does not carry the guarantee.
+	ReasonNotGuaranteed Reason = "fact not guaranteed by the writer"
+	// ReasonDetectionUnknown means the detection outcome is missing or
+	// malformed.
+	ReasonDetectionUnknown Reason = "install detection outcome unknown"
+	// ReasonDetectionIncomplete means detection did not complete.
+	ReasonDetectionIncomplete Reason = "install detection incomplete"
+	// ReasonFoundUnknown means the found installs are missing, malformed or
+	// cut.
+	ReasonFoundUnknown Reason = "found installs missing or cut"
+	// ReasonRejected means detection rejected candidates, which might be
+	// competitors.
+	ReasonRejected Reason = "install detection rejected candidates"
+)
+
+// InstallDetection returns the install detection outcome and the installs it
+// found, and an empty Reason when the conditions hold without which no
+// consumer may rule out a competing install: GuaranteeInstallDetection, a
+// valid detection that is complete with no rejected candidate, and Found
+// present, well-formed and not cut. These are necessary, not sufficient;
+// whether the facts suffice is the consumer's rule. A non-empty Reason still
+// returns what decoded, for coverage.
+func (b *Bundle) InstallDetection() (*Detection, []FoundInstall, Reason) {
+	s := b.manifest.Scope
+	switch {
+	case !b.Guaranteed(GuaranteeInstallDetection):
+		return s.Detection, s.Found, ReasonNotGuaranteed
+	case s.detectionBad || !s.Detection.valid():
+		return s.Detection, s.Found, ReasonDetectionUnknown
+	case s.Detection.Status != DetectionComplete:
+		return s.Detection, s.Found, ReasonDetectionIncomplete
+	case s.foundBad || s.Found == nil || s.FoundOmitted > 0 || slices.ContainsFunc(s.Found, invalidFound):
+		return s.Detection, s.Found, ReasonFoundUnknown
+	case *s.Detection.Rejected != 0:
+		return s.Detection, s.Found, ReasonRejected
+	}
+	return s.Detection, s.Found, ""
+}
+
+// valid checks a detection's status, reason, rejected count and window.
+func (d *Detection) valid() bool {
+	if d == nil || d.Rejected == nil || *d.Rejected < 0 || d.Observed != (Observed{}) && !d.Observed.valid() {
+		return false
+	}
+	switch d.Status {
+	case DetectionComplete:
+		return d.Reason == "" && d.Observed.valid()
+	case DetectionIncomplete:
+		return d.Reason == DetectionLoading || d.Reason == DetectionDenied || d.Reason == DetectionFailed
+	}
+	return false
+}
+
+// invalidFound reports whether a found install lacks its Deployment's
+// namespace, name or UID, or a known scope source.
+func invalidFound(f FoundInstall) bool { return !f.valid() }
+
+// valid checks that a found install names its Deployment and a known scope
+// source.
+func (f FoundInstall) valid() bool {
+	if f.Namespace == "" || f.Deployment == "" || f.UID == "" {
+		return false
+	}
+	switch f.ScopeSource {
+	case ScopeFromPod, ScopeFromTemplate, ScopeAssumed:
+		return true
+	case ScopeFromProvider:
+		return f.ScopeProvider != ""
 	}
 	return false
 }

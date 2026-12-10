@@ -38,6 +38,42 @@ type Manifest struct {
 	// format 0, from writers before module v0.2.1, and when no inventory ran.
 	// It survives bounding.
 	ProxyInventory *ProxyInventory `json:"proxyInventory,omitempty"`
+	// Guarantees names the facts the writer records: GuaranteeLists,
+	// GuaranteeInstallDetection and GuaranteeLabelsMarked. A fact without its
+	// guarantee is unknown. The minimal and placeholder manifests keep it.
+	Guarantees []string `json:"guarantees,omitempty"`
+	// Lists are the outcomes of the writer's built-in LISTs, under
+	// GuaranteeLists. Read them through Bundle.Lists, which drops invalid ones.
+	Lists []ListOutcome `json:"lists,omitempty"`
+	// ListsOmitted counts outcomes cut from Lists to bound the manifest.
+	ListsOmitted int `json:"listsOmitted,omitempty"`
+
+	// listsBad marks a lists or listsOmitted field that did not decode.
+	listsBad bool
+}
+
+// The guarantees of Manifest.Guarantees.
+const (
+	// GuaranteeLists covers Manifest.Lists, Item.List and Item.Observed.
+	GuaranteeLists = "lists"
+	// GuaranteeInstallDetection covers Scope.Detection and Scope.Found.
+	GuaranteeInstallDetection = "install-detection"
+	// GuaranteeLabelsMarked means every rewritten metadata.labels value holds
+	// RedactionMarker and no label key was removed or renamed; it also covers
+	// DiscoveryScope.SelectorsClipped. See LabelRewritten.
+	GuaranteeLabelsMarked = "labels-marked"
+)
+
+// Observed is a read window on kgwctl's clock, in UTC: Start is when the
+// first request was sent, End when the last response byte was read.
+type Observed struct {
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+}
+
+// valid reports whether o has both times and Start is not after End.
+func (o Observed) valid() bool {
+	return !o.Start.IsZero() && !o.End.IsZero() && !o.End.Before(o.Start)
 }
 
 // ProxyInventory is the outcome of the run's proxy Pod list. A failed list
@@ -120,6 +156,18 @@ type Item struct {
 	Status      ItemStatus `json:"status"`
 	Reason      string     `json:"reason,omitempty"`
 	Redactions  int        `json:"redactions,omitempty"`
+	// List is the ID of the list outcome whose objects the item holds, or
+	// whose failure it records. A malformed value reads as empty here; use
+	// Record.Membership.
+	List string `json:"list,omitempty"`
+	// Observed is the item's own read window: a GET, log, scrape, config
+	// dump or stats capture. An item from a LIST uses its list's window.
+	// Read it through Bundle.ReadWindow.
+	Observed Observed `json:"observed,omitzero"`
+
+	// listBad and observedBad mark a list or observed field that did not
+	// decode, or an observed window that is incomplete or reversed.
+	listBad, observedBad bool
 }
 
 // Source says where an item came from.
@@ -153,6 +201,110 @@ type Scope struct {
 	// OutsideBoundOmitted counts names cut from OutsideBound; above zero the
 	// manifest is clipped, which is a gap.
 	OutsideBoundOmitted int `json:"outsideBoundOmitted,omitempty"`
+	// Detection is install detection's outcome, under
+	// GuaranteeInstallDetection. Read it through Bundle.InstallDetection.
+	Detection *Detection `json:"detection,omitempty"`
+	// Found is every install detection resolved, selected or not. Absent
+	// (nil) is not the same as empty.
+	Found []FoundInstall `json:"found,omitzero"`
+	// FoundOmitted counts installs cut from Found to bound the manifest.
+	FoundOmitted int `json:"foundOmitted,omitempty"`
+
+	// detectionBad and foundBad mark a detection, found or foundOmitted
+	// field that did not decode.
+	detectionBad, foundBad bool
+}
+
+// Detection is what install detection saw, with no verdict on whether its
+// scope is stable: every fact in Scope.Found was read inside Observed.
+type Detection struct {
+	// Status is DetectionComplete when every detector input the loader
+	// configures was synced and readable and detection settled.
+	Status DetectionStatus `json:"status"`
+	// Reason says why detection is incomplete: DetectionLoading,
+	// DetectionDenied or DetectionFailed. Empty when complete.
+	Reason string `json:"reason,omitempty"`
+	// Rejected counts candidates detection rejected though their reads
+	// succeeded. nil means the manifest has no count.
+	Rejected *int `json:"rejected,omitempty"`
+	// Observed runs from the loader's start to detection settling.
+	Observed Observed `json:"observed,omitzero"`
+	// WatchSelectors are the Pod watch selectors that fed detection, one per
+	// registered detector; the Pods detection saw are their union.
+	WatchSelectors []WatchSelector `json:"watchSelectors,omitempty"`
+}
+
+// DetectionStatus is the outcome of install detection.
+type DetectionStatus string
+
+// Detection statuses.
+const (
+	DetectionComplete   DetectionStatus = "complete"
+	DetectionIncomplete DetectionStatus = "incomplete"
+)
+
+// Reasons of an incomplete Detection.
+const (
+	DetectionLoading = "loading"
+	DetectionDenied  = "denied"
+	DetectionFailed  = "failed"
+)
+
+// WatchSelector is one detector's Pod watch selector.
+type WatchSelector struct {
+	Detector string `json:"detector"`
+	// Selector is rendered like DiscoveryScope.Selectors.
+	Selector string `json:"selector"`
+}
+
+// FoundInstall is one install detection resolved, as detection saw it.
+// Label values in it follow GuaranteeLabelsMarked.
+type FoundInstall struct {
+	Namespace  string `json:"namespace"`
+	Deployment string `json:"deployment"`
+	// UID is the Deployment's UID.
+	UID                string `json:"uid"`
+	Generation         int64  `json:"generation"`
+	ObservedGeneration int64  `json:"observedGeneration"`
+	// PodSelector is the Deployment's spec.selector, rendered like
+	// DiscoveryScope.Selectors.
+	PodSelector string `json:"podSelector,omitempty"`
+	// Detector names the detector that found the install.
+	Detector string `json:"detector,omitempty"`
+	// ControllerNames are the GatewayClass controller names the detector
+	// claims for the install.
+	ControllerNames []string `json:"controllerNames,omitempty"`
+	// Selected marks an install in Scope.Installs.
+	Selected  bool           `json:"selected,omitempty"`
+	Discovery DiscoveryScope `json:"discovery,omitzero"`
+	// ScopeSource says where Discovery came from: ScopeFromPod,
+	// ScopeFromTemplate, ScopeAssumed or ScopeFromProvider.
+	ScopeSource string `json:"scopeSource"`
+	// ScopeProvider names the scope provider for ScopeFromProvider.
+	ScopeProvider string `json:"scopeProvider,omitempty"`
+	// Pods are the Pods the loader held for the Deployment.
+	Pods []FoundPod `json:"pods,omitempty"`
+}
+
+// Sources of FoundInstall.ScopeSource.
+const (
+	// ScopeFromPod is a scope read from a controller Pod, by name and UID.
+	ScopeFromPod = "pod"
+	// ScopeFromTemplate is a scope read from the Deployment's Pod template.
+	ScopeFromTemplate = "template"
+	// ScopeAssumed is a scope detection assumed without reading one.
+	ScopeAssumed = "assumed"
+	// ScopeFromProvider is a scope from a registered scope provider.
+	ScopeFromProvider = "provider"
+)
+
+// FoundPod is one Pod the loader held for a found install's Deployment.
+type FoundPod struct {
+	Name            string `json:"name"`
+	UID             string `json:"uid"`
+	PodTemplateHash string `json:"podTemplateHash,omitempty"`
+	Ready           bool   `json:"ready,omitempty"`
+	Terminating     bool   `json:"terminating,omitempty"`
 }
 
 // Install is one controller install in the run.
@@ -171,11 +323,17 @@ type DiscoveryScope struct {
 	Mode             string   `json:"mode"`
 	Selectors        []string `json:"selectors,omitempty"`
 	SelectorsOmitted int      `json:"selectorsOmitted,omitempty"`
-	Source           string   `json:"source,omitempty"`
-	Reason           string   `json:"reason,omitempty"`
+	// SelectorsClipped counts selectors the writer shortened, under
+	// GuaranteeLabelsMarked. See Bundle.SelectorsWhole.
+	SelectorsClipped int    `json:"selectorsClipped,omitempty"`
+	Source           string `json:"source,omitempty"`
+	Reason           string `json:"reason,omitempty"`
 	// Unwatched are namespace names the install does not watch.
 	Unwatched        []string `json:"unwatched,omitempty"`
 	UnwatchedOmitted int      `json:"unwatchedOmitted,omitempty"`
+
+	// clippedBad marks a selectorsClipped field that did not decode.
+	clippedBad bool
 }
 
 // Window bounds log collection.

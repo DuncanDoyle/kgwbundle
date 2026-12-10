@@ -18,11 +18,17 @@ type Record struct {
 	// Truncated means the writer cut the item: its member ends with the
 	// truncation line, or its reason starts with "truncated: ".
 	Truncated bool
+	// Membership is how the record relates to the list outcomes: part of a
+	// valid list, an independent read, or unknown.
+	Membership ListMembership
 }
 
 // Omissions are the manifest's counts of entries cut to bound it.
 type Omissions struct {
 	Items, Replicas, Collectors int
+	// Lists and Found count list outcomes and found installs cut; a
+	// malformed counter reads 0 here, and its fact is unknown.
+	Lists, Found int
 	// Truncated marks a minimal or placeholder manifest.
 	Truncated   bool
 	MemberLimit MemberLimit
@@ -45,6 +51,10 @@ type Bundle struct {
 	badRedacted map[string]bool
 	// replicas indexes the inventory for the evidence rule's join.
 	replicas map[replicaKey]bool
+	// lists are the valid list outcomes, listByID their index; listByID is
+	// nil when the bundle has no usable list facts.
+	lists    []List
+	listByID map[string]int
 }
 
 // newBundle decodes the metadata of a and reconciles its manifest items with
@@ -70,8 +80,10 @@ func newBundle(a archive) (*Bundle, error) {
 		d, ok := a.meta[name]
 		b.meta[name] = textState(name, d, ok)
 	}
+	b.listByID, b.lists = indexLists(m)
 	for _, it := range m.Items {
-		r := Record{Item: it, Consistent: true, Truncated: strings.HasPrefix(it.Reason, truncatedReason)}
+		r := Record{Item: it, Consistent: true, Truncated: strings.HasPrefix(it.Reason, truncatedReason),
+			Membership: membership(it, b.listByID)}
 		if it.Status == ItemOK {
 			_, taken := b.committed[it.Path]
 			data, has := a.payload[it.Path]
@@ -90,6 +102,16 @@ func newBundle(a archive) (*Bundle, error) {
 		}
 	}
 	slices.Sort(b.unlisted)
+	for p, i := range b.committed {
+		r := b.records[p][i]
+		if r.Membership == MembershipList && !r.Truncated {
+			l := &b.lists[b.listByID[r.List]]
+			l.Members = append(l.Members, p)
+		}
+	}
+	for i := range b.lists {
+		slices.Sort(b.lists[i].Members)
+	}
 	return b, nil
 }
 
@@ -152,7 +174,8 @@ func (b *Bundle) Collectors() []CollectorEntry { return b.manifest.Collectors }
 // Omissions returns the manifest's omission counters.
 func (b *Bundle) Omissions() Omissions {
 	m := b.manifest
-	return Omissions{Items: m.ItemsOmitted, Replicas: m.ReplicasOmitted, Collectors: m.CollectorsOmitted, Truncated: m.Truncated, MemberLimit: m.MemberLimit}
+	return Omissions{Items: m.ItemsOmitted, Replicas: m.ReplicasOmitted, Collectors: m.CollectorsOmitted,
+		Lists: m.ListsOmitted, Found: m.Scope.FoundOmitted, Truncated: m.Truncated, MemberLimit: m.MemberLimit}
 }
 
 // Finalization returns the manifest's finalization state: "complete", or
