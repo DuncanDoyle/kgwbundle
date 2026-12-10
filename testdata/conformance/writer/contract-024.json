@@ -95,7 +95,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l10",
-        "window": "2026-12-10T15:43:53.250105Z/2026-12-10T15:43:53.250537Z"
+        "window": "2026-12-10T16:11:38.726242Z/2026-12-10T16:11:38.726856Z"
       },
       {
         "path": "resources/gateway.networking.k8s.io/GatewayClass/_cluster/kgateway.yaml",
@@ -107,7 +107,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l11",
-        "window": "2026-12-10T15:43:53.251066Z/2026-12-10T15:43:53.251433Z"
+        "window": "2026-12-10T16:11:38.72754Z/2026-12-10T16:11:38.728154Z"
       },
       {
         "path": "resources/gateway.networking.k8s.io/HTTPRoute/default/example.yaml",
@@ -119,7 +119,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l12",
-        "window": "2026-12-10T15:43:53.251663Z/2026-12-10T15:43:53.252041Z"
+        "window": "2026-12-10T16:11:38.728421Z/2026-12-10T16:11:38.729115Z"
       },
       {
         "path": "workloads/default/deployments.yaml",
@@ -131,7 +131,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l22",
-        "window": "2026-12-10T15:43:53.242522Z/2026-12-10T15:43:53.243429Z"
+        "window": "2026-12-10T16:11:38.717499Z/2026-12-10T16:11:38.718373Z"
       },
       {
         "path": "workloads/default/endpointslices.yaml",
@@ -143,7 +143,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l28",
-        "window": "2026-12-10T15:43:53.249555Z/2026-12-10T15:43:53.250061Z"
+        "window": "2026-12-10T16:11:38.725128Z/2026-12-10T16:11:38.725571Z"
       },
       {
         "path": "workloads/default/events.yaml",
@@ -155,7 +155,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l30",
-        "window": "2026-12-10T15:43:53.250874Z/2026-12-10T15:43:53.251259Z"
+        "window": "2026-12-10T16:11:38.726289Z/2026-12-10T16:11:38.726745Z"
       },
       {
         "path": "workloads/default/namespace.yaml",
@@ -167,7 +167,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.251695Z/2026-12-10T15:43:53.25207Z"
+        "window": "2026-12-10T16:11:38.727358Z/2026-12-10T16:11:38.727903Z"
       },
       {
         "path": "workloads/default/pods.yaml",
@@ -179,7 +179,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l24",
-        "window": "2026-12-10T15:43:53.244736Z/2026-12-10T15:43:53.246288Z"
+        "window": "2026-12-10T16:11:38.720134Z/2026-12-10T16:11:38.721854Z"
       },
       {
         "path": "workloads/default/services.yaml",
@@ -191,7 +191,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l26",
-        "window": "2026-12-10T15:43:53.247933Z/2026-12-10T15:43:53.248671Z"
+        "window": "2026-12-10T16:11:38.723723Z/2026-12-10T16:11:38.724338Z"
       },
       {
         "path": "workloads/kgateway-system/deployments.yaml",
@@ -203,7 +203,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l23",
-        "window": "2026-12-10T15:43:53.243519Z/2026-12-10T15:43:53.244063Z"
+        "window": "2026-12-10T16:11:38.71851Z/2026-12-10T16:11:38.719403Z"
       },
       {
         "path": "workloads/kgateway-system/endpointslices.yaml",
@@ -215,7 +215,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l29",
-        "window": "2026-12-10T15:43:53.250323Z/2026-12-10T15:43:53.250828Z"
+        "window": "2026-12-10T16:11:38.725818Z/2026-12-10T16:11:38.726201Z"
       },
       {
         "path": "workloads/kgateway-system/events.yaml",
@@ -227,7 +227,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l31",
-        "window": "2026-12-10T15:43:53.251302Z/2026-12-10T15:43:53.251664Z"
+        "window": "2026-12-10T16:11:38.726807Z/2026-12-10T16:11:38.727309Z"
       },
       {
         "path": "workloads/kgateway-system/namespace.yaml",
@@ -239,7 +239,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.252143Z/2026-12-10T15:43:53.252583Z"
+        "window": "2026-12-10T16:11:38.727988Z/2026-12-10T16:11:38.728592Z"
       },
       {
         "path": "workloads/kgateway-system/pods.yaml",
@@ -251,7 +251,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l25",
-        "window": "2026-12-10T15:43:53.246369Z/2026-12-10T15:43:53.246841Z"
+        "window": "2026-12-10T16:11:38.721966Z/2026-12-10T16:11:38.722612Z"
       },
       {
         "path": "workloads/kgateway-system/services.yaml",
@@ -263,7 +263,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l27",
-        "window": "2026-12-10T15:43:53.248956Z/2026-12-10T15:43:53.249475Z"
+        "window": "2026-12-10T16:11:38.724622Z/2026-12-10T16:11:38.725072Z"
       },
       {
         "path": "install/_cluster/kgateway.yaml",
@@ -275,7 +275,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l32",
-        "window": "2026-12-10T15:43:53.244354Z/2026-12-10T15:43:53.246166Z"
+        "window": "2026-12-10T16:11:38.719839Z/2026-12-10T16:11:38.721653Z"
       },
       {
         "path": "install/kgateway-system/kgateway.yaml",
@@ -287,7 +287,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.242426Z/2026-12-10T15:43:53.243398Z"
+        "window": "2026-12-10T16:11:38.71745Z/2026-12-10T16:11:38.718254Z"
       },
       {
         "path": "cluster/version.json",
@@ -310,7 +310,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.243037Z/2026-12-10T15:43:53.243048Z"
+        "window": "2026-12-10T16:11:38.717595Z/2026-12-10T16:11:38.717606Z"
       },
       {
         "path": "cluster/crds.json",
@@ -322,7 +322,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "list l33",
-        "window": "2026-12-10T15:43:53.246776Z/2026-12-10T15:43:53.266242Z"
+        "window": "2026-12-10T16:11:38.722478Z/2026-12-10T16:11:38.743351Z"
       },
       {
         "path": "cluster/served.json",
@@ -334,7 +334,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.24243Z/2026-12-10T15:43:53.243459Z"
+        "window": "2026-12-10T16:11:38.717504Z/2026-12-10T16:11:38.719013Z"
       },
       {
         "path": "check/check.json",
@@ -357,7 +357,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.24244Z/2026-12-10T15:43:53.242448Z"
+        "window": "2026-12-10T16:11:38.717281Z/2026-12-10T16:11:38.71729Z"
       },
       {
         "path": "proxies/kgateway-system/http-a/logs/kgateway-proxy.log",
@@ -370,7 +370,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.242497Z/2026-12-10T15:43:53.242503Z"
+        "window": "2026-12-10T16:11:38.717338Z/2026-12-10T16:11:38.717344Z"
       },
       {
         "path": "controller/kgateway-system/kgateway-7d9f8b6c5-abcde/metrics.txt",
@@ -383,7 +383,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.242412Z/2026-12-10T15:43:53.24242Z"
+        "window": "2026-12-10T16:11:38.717189Z/2026-12-10T16:11:38.717225Z"
       },
       {
         "path": "proxies/kgateway-system/http-a/metrics.txt",
@@ -396,7 +396,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.243546Z/2026-12-10T15:43:53.243552Z"
+        "window": "2026-12-10T16:11:38.718496Z/2026-12-10T16:11:38.718505Z"
       },
       {
         "path": "proxies/kgateway-system/http-a/certs.json",
@@ -409,7 +409,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.246147Z/2026-12-10T15:43:53.246162Z"
+        "window": "2026-12-10T16:11:38.72185Z/2026-12-10T16:11:38.72186Z"
       },
       {
         "path": "proxies/kgateway-system/http-a/clusters.txt",
@@ -422,7 +422,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.246811Z/2026-12-10T15:43:53.24683Z"
+        "window": "2026-12-10T16:11:38.722511Z/2026-12-10T16:11:38.722523Z"
       },
       {
         "path": "proxies/kgateway-system/http-a/config_dump.json",
@@ -435,7 +435,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.243614Z/2026-12-10T15:43:53.243639Z"
+        "window": "2026-12-10T16:11:38.718582Z/2026-12-10T16:11:38.718603Z"
       },
       {
         "path": "proxies/kgateway-system/http-a/stats.txt",
@@ -448,7 +448,7 @@
         "unreliableMessages": false,
         "evidence": "usable",
         "membership": "independent",
-        "window": "2026-12-10T15:43:53.24497Z/2026-12-10T15:43:53.244985Z"
+        "window": "2026-12-10T16:11:38.720152Z/2026-12-10T16:11:38.720166Z"
       }
     ],
     "unlisted": null,
@@ -655,8 +655,8 @@
         "status": "complete",
         "rejected": 0,
         "observed": {
-          "start": "2026-12-10T15:43:53.228329Z",
-          "end": "2026-12-10T15:43:53.241022Z"
+          "start": "2026-12-10T16:11:38.702207Z",
+          "end": "2026-12-10T16:11:38.715368Z"
         },
         "watchSelectors": [
           {
@@ -670,7 +670,7 @@
           "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "3a62925b-4ab0-46b4-a79f-c885cdb8457e",
+          "uid": "e9a6f8c8-4147-4d32-b6ce-406aa136e15d",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -686,12 +686,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-abcde",
-            "uid": "2d05f4f4-ca6e-433a-a9a0-18067e01b280"
+            "uid": "80b2aa55-d667-4fc1-b757-d64e50e0cfe3"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-abcde",
-              "uid": "2d05f4f4-ca6e-433a-a9a0-18067e01b280",
+              "uid": "80b2aa55-d667-4fc1-b757-d64e50e0cfe3",
               "ready": true
             }
           ]
