@@ -654,7 +654,7 @@
           "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "1c09670d-de7a-4575-9367-a438dd3e3bb6",
+          "uid": "267a84d4-43f0-44be-abfa-b07f3d33d28b",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",

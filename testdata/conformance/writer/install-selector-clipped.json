@@ -670,7 +670,7 @@
           "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "755f59e3-492c-4257-aafc-2d643453ba4e",
+          "uid": "cecf123d-f8cd-4c8e-8b2c-36051b213866",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -686,12 +686,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-abcde",
-            "uid": "b835f58d-73aa-4162-b9e9-aedbbfc53e4e"
+            "uid": "8567568c-8b67-49af-a2e3-cb01c3e47f82"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-abcde",
-              "uid": "b835f58d-73aa-4162-b9e9-aedbbfc53e4e",
+              "uid": "8567568c-8b67-49af-a2e3-cb01c3e47f82",
               "ready": true
             }
           ]
@@ -700,7 +700,7 @@
           "id": "kgw-clip.kgateway",
           "namespace": "kgw-clip",
           "deployment": "kgateway",
-          "uid": "03005dcc-e324-4d9c-81dd-69403cc5b170",
+          "uid": "f60cd334-6351-4872-8afb-e8416384befc",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "app=kgw-clip",
@@ -728,12 +728,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-0",
-            "uid": "8a1f521e-8708-4baf-a861-be9035365342"
+            "uid": "2449466a-2dca-4e93-93bf-7026faa9636c"
           },
           "pods": [
             {
               "name": "kgateway-0",
-              "uid": "8a1f521e-8708-4baf-a861-be9035365342",
+              "uid": "2449466a-2dca-4e93-93bf-7026faa9636c",
               "podTemplateHash": "abc12",
               "ready": true
             }
