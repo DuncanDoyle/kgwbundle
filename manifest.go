@@ -263,9 +263,11 @@ type FoundInstall struct {
 	Namespace  string `json:"namespace"`
 	Deployment string `json:"deployment"`
 	// UID is the Deployment's UID.
-	UID                string `json:"uid"`
-	Generation         int64  `json:"generation"`
-	ObservedGeneration int64  `json:"observedGeneration"`
+	UID string `json:"uid"`
+	// Generation is metadata.generation, at least 1; a found install without
+	// it is invalid.
+	Generation         int64 `json:"generation"`
+	ObservedGeneration int64 `json:"observedGeneration"`
 	// PodSelector is the Deployment's spec.selector, rendered like
 	// DiscoveryScope.Selectors.
 	PodSelector string `json:"podSelector,omitempty"`

@@ -195,6 +195,14 @@ func TestLists(t *testing.T) {
 	if l9, _ := b.List("l9"); l9.Fallback {
 		t.Error("in-flight l9 allows a fallback")
 	}
+	// Fallback needs the linking error record: one cut by bounding allows none.
+	cut := readManifest(t, mutated(t, m, func(g map[string]any) {
+		g["items"] = slices.DeleteFunc(g["items"].([]any), func(it any) bool { return it.(map[string]any)["path"] == "resources" })
+		g["itemsOmitted"] = 1
+	}), files)
+	if l8, ok := cut.List("l8"); !ok || l8.Fallback {
+		t.Errorf("l8 without its error record: %+v %v", l8, ok)
+	}
 	for p, want := range map[string]ListMembership{
 		podsPath: MembershipList, "resources": MembershipList, getPath: MembershipIndependent, CheckPath: MembershipUnknown,
 	} {
@@ -493,7 +501,7 @@ func foundScope() Scope {
 				PodSelector: "app=kgateway", Detector: "kgateway", ControllerNames: []string{"kgateway.dev/kgateway"}, Selected: true,
 				Discovery: DiscoveryScope{Mode: "all"}, ScopeSource: ScopeFromPod,
 				Pods: []FoundPod{{Name: "kgateway-1", UID: "p1", PodTemplateHash: "abc", Ready: true}}},
-			{Namespace: "other", Deployment: "kgateway", UID: "d2", Discovery: DiscoveryScope{Mode: "unknown"},
+			{Namespace: "other", Deployment: "kgateway", UID: "d2", Generation: 1, Discovery: DiscoveryScope{Mode: "unknown"},
 				ScopeSource: ScopeFromProvider, ScopeProvider: "downstream"},
 		},
 	}
@@ -529,6 +537,12 @@ func TestInstallDetection(t *testing.T) {
 			delete(g["scope"].(map[string]any)["found"].([]any)[0].(map[string]any), "uid")
 		}, ReasonFoundUnknown},
 		{"found empty", func(g map[string]any) { g["scope"].(map[string]any)["found"] = []any{} }, ""},
+		{"found entry without generation", func(g map[string]any) {
+			delete(g["scope"].(map[string]any)["found"].([]any)[1].(map[string]any), "generation")
+		}, ReasonFoundUnknown},
+		{"found entry with generation 0", func(g map[string]any) {
+			g["scope"].(map[string]any)["found"].([]any)[1].(map[string]any)["generation"] = 0
+		}, ReasonFoundUnknown},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := readManifest(t, mutated(t, base, tc.edit), nil)
@@ -560,6 +574,10 @@ func TestLabelsAndSelectors(t *testing.T) {
 		want bool
 	}{
 		{"whole", in(sel("env=prod", SelectorMatchAll)), nil, true},
+		{"all", in(DiscoveryScope{Mode: "all"}), nil, true},
+		{"unknown", in(DiscoveryScope{Mode: "unknown"}), nil, false},
+		{"namespaces-unreadable", in(DiscoveryScope{Mode: "namespaces-unreadable", Selectors: []string{"a=b"}}), nil, false},
+		{"empty selectors", in(sel()), nil, false},
 		{"no guarantee", Manifest{FormatVersion: 1, Scope: in(sel("env=prod")).Scope}, nil, false},
 		{"omitted", in(DiscoveryScope{Mode: "selectors", Selectors: []string{"a=b"}, SelectorsOmitted: 1}), nil, false},
 		{"clipped", in(DiscoveryScope{Mode: "selectors", Selectors: []string{"a=b"}, SelectorsClipped: 1}), nil, false},

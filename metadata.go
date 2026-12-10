@@ -402,14 +402,27 @@ const (
 	SelectorError = "<error>"
 )
 
-// SelectorsWhole reports whether d's selectors are recorded whole, which a
-// discovery scope needs before a consumer uses it for assignment: the
-// bundle carries GuaranteeLabelsMarked, no selector was omitted or clipped
-// (with a well-formed clipped count), and none holds RedactionMarker or is
-// SelectorError. It does not parse the selectors; one that does not parse
-// makes the scope unusable too, and SelectorMatchAll matches everything.
+// SelectorsWhole reports whether d is recorded whole, which a discovery
+// scope needs before a consumer uses it for assignment. The bundle must
+// carry GuaranteeLabelsMarked, with a well-formed clipped count, and d's
+// mode must be "all", or "selectors" with at least one selector, none
+// omitted or clipped, and none holding RedactionMarker or being
+// SelectorError. Any other mode, such as "unknown" or
+// "namespaces-unreadable", reports false. It does not parse the selectors;
+// one that does not parse makes the scope unusable too, and
+// SelectorMatchAll matches everything.
 func (b *Bundle) SelectorsWhole(d DiscoveryScope) bool {
-	if !b.Guaranteed(GuaranteeLabelsMarked) || d.clippedBad || d.SelectorsOmitted != 0 || d.SelectorsClipped != 0 {
+	if !b.Guaranteed(GuaranteeLabelsMarked) || d.clippedBad {
+		return false
+	}
+	switch d.Mode {
+	case "all":
+		return true
+	case "selectors":
+	default:
+		return false
+	}
+	if len(d.Selectors) == 0 || d.SelectorsOmitted != 0 || d.SelectorsClipped != 0 {
 		return false
 	}
 	for _, sel := range d.Selectors {
@@ -477,13 +490,14 @@ func (d *Detection) valid() bool {
 }
 
 // invalidFound reports whether a found install lacks its Deployment's
-// namespace, name or UID, or a known scope source.
+// namespace, name, UID or generation, or a known scope source.
 func invalidFound(f FoundInstall) bool { return !f.valid() }
 
 // valid checks that a found install names its Deployment and a known scope
 // source.
 func (f FoundInstall) valid() bool {
-	if f.Namespace == "" || f.Deployment == "" || f.UID == "" {
+	// A dropped generation must never read as a rolled-out Deployment.
+	if f.Namespace == "" || f.Deployment == "" || f.UID == "" || f.Generation < 1 {
 		return false
 	}
 	switch f.ScopeSource {

@@ -246,7 +246,8 @@ type List struct {
 	Members []string
 	// Fallback reports whether the list allows a fallback read of the same
 	// objects: denied or failed with reason no-body, zero pages and
-	// bodyReceived false. Only an error record naming the list grants it.
+	// bodyReceived false, and a record that is not ok names it. A missing or
+	// cut error record allows none.
 	Fallback bool
 }
 
@@ -285,7 +286,7 @@ func indexLists(m Manifest) (map[string]int, []List) {
 	for _, o := range m.Lists {
 		if ids[o.ID] == 1 && o.valid() {
 			byID[o.ID] = len(lists)
-			lists = append(lists, List{Outcome: o, Fallback: o.fallback()})
+			lists = append(lists, List{Outcome: o})
 		}
 	}
 	return byID, lists

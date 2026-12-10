@@ -102,6 +102,15 @@ func newBundle(a archive) (*Bundle, error) {
 		}
 	}
 	slices.Sort(b.unlisted)
+	for _, rs := range b.records {
+		for _, r := range rs {
+			// Only an error record that names the list links it to a fallback.
+			if r.Membership == MembershipList && r.Status != ItemOK {
+				l := &b.lists[b.listByID[r.List]]
+				l.Fallback = l.Outcome.fallback()
+			}
+		}
+	}
 	for p, i := range b.committed {
 		r := b.records[p][i]
 		if r.Membership == MembershipList && !r.Truncated {
