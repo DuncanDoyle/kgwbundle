@@ -446,6 +446,9 @@ const (
 	// ReasonFoundUnknown means the found installs are missing, malformed or
 	// cut.
 	ReasonFoundUnknown Reason = "found installs missing or cut"
+	// ReasonFoundAmbiguous means two found installs share an ID, so the ID
+	// names neither for assignment or comparison.
+	ReasonFoundAmbiguous Reason = "found install ID ambiguous"
 	// ReasonRejected means detection rejected candidates, which might be
 	// competitors.
 	ReasonRejected Reason = "install detection rejected candidates"
@@ -455,7 +458,8 @@ const (
 // found, and an empty Reason when the conditions hold without which no
 // consumer may rule out a competing install: GuaranteeInstallDetection, a
 // valid detection that is complete with no rejected candidate, and Found
-// present, well-formed and not cut. These are necessary, not sufficient;
+// present, well-formed, not cut and with a distinct ID per install. These
+// are necessary, not sufficient;
 // whether the facts suffice is the consumer's rule. A non-empty Reason still
 // returns what decoded, for coverage.
 func (b *Bundle) InstallDetection() (*Detection, []FoundInstall, Reason) {
@@ -469,10 +473,24 @@ func (b *Bundle) InstallDetection() (*Detection, []FoundInstall, Reason) {
 		return s.Detection, s.Found, ReasonDetectionIncomplete
 	case s.foundBad || s.Found == nil || s.FoundOmitted > 0 || slices.ContainsFunc(s.Found, invalidFound):
 		return s.Detection, s.Found, ReasonFoundUnknown
+	case sharedID(s.Found):
+		return s.Detection, s.Found, ReasonFoundAmbiguous
 	case *s.Detection.Rejected != 0:
 		return s.Detection, s.Found, ReasonRejected
 	}
 	return s.Detection, s.Found, ""
+}
+
+// sharedID reports whether two found installs have the same ID.
+func sharedID(found []FoundInstall) bool {
+	seen := map[string]bool{}
+	for _, f := range found {
+		if seen[f.ID] {
+			return true
+		}
+		seen[f.ID] = true
+	}
+	return false
 }
 
 // valid checks a detection's status, reason, rejected count and window.
