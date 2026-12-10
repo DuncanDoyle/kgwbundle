@@ -392,8 +392,8 @@ func (b *Bundle) ProveList(id string) (List, Reason) {
 	return l, ""
 }
 
-// listedObject is the part of a listed object the identity check reads; a
-// v1 List member carries its objects in Items.
+// listedObject is the part of a listed object the identity check reads. It
+// leaves out items, which a custom resource may define with any type.
 type listedObject struct {
 	APIVersion string `yaml:"apiVersion"`
 	Kind       string `yaml:"kind"`
@@ -402,6 +402,13 @@ type listedObject struct {
 		Namespace string `yaml:"namespace"`
 		UID       string `yaml:"uid"`
 	} `yaml:"metadata"`
+}
+
+// isList reports whether o is a v1 List, the wrapper of a workload member.
+func (o listedObject) isList() bool { return o.APIVersion == "v1" && o.Kind == "List" }
+
+// listWrapper is the items of a v1 List member.
+type listWrapper struct {
 	Items *[]listedObject `yaml:"items"`
 }
 
@@ -436,7 +443,7 @@ func (b *Bundle) listEntries(o ListOutcome, members []string) (int, bool) {
 			}
 		case o.Shape == ShapeProjection && o.Group == "" && o.Resource == namespacesResource:
 			var obj listedObject
-			if r.ContentType != ContentObject || DecodeYAML(data, &obj, DefaultYAMLLimits) != nil || obj.Items != nil {
+			if r.ContentType != ContentObject || DecodeYAML(data, &obj, DefaultYAMLLimits) != nil || obj.isList() {
 				return 0, false
 			}
 			name := obj.Metadata.Name
@@ -451,11 +458,12 @@ func (b *Bundle) listEntries(o ListOutcome, members []string) (int, bool) {
 				return 0, false
 			}
 			entries := []listedObject{obj}
-			if obj.APIVersion == "v1" && obj.Kind == "List" {
-				if obj.Items == nil {
+			if obj.isList() {
+				var l listWrapper
+				if DecodeYAML(data, &l, DefaultYAMLLimits) != nil || l.Items == nil {
 					return 0, false
 				}
-				entries = *obj.Items
+				entries = *l.Items
 			}
 			ns := o.Namespace
 			if o.Domain == DomainAllNamespaces {

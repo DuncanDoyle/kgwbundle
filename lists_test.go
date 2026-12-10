@@ -648,3 +648,25 @@ func TestOlderBundlesFactsUnknown(t *testing.T) {
 		})
 	}
 }
+
+// TestListCustomItemsField proves a complete list of a custom resource whose
+// objects carry a top-level items field of their own, of any type.
+func TestListCustomItemsField(t *testing.T) {
+	const kind = "Widget"
+	obj := func(name, uid, items string) string {
+		return "apiVersion: example.com/v1\nkind: " + kind + "\nmetadata:\n  name: " + name + "\n  namespace: a\n  uid: " + uid + "\nitems: " + items + "\n"
+	}
+	files := map[string]string{
+		"resources/example.com/Widget/a/s.yaml": obj("s", "w1", "a-string"),
+		"resources/example.com/Widget/a/m.yaml": obj("m", "w2", "{size: 3}"),
+		"resources/example.com/Widget/a/l.yaml": obj("l", "w3", "[1, two]"),
+	}
+	o := success("l1", "example.com", "v1", "widgets", kind, DomainNamespace, "a", ShapeObject, ListComplete, 3, 3, 3)
+	m := Manifest{FormatVersion: 1, Finalization: "complete", Guarantees: []string{GuaranteeLists}, Lists: []ListOutcome{o}}
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		m.Items = append(m.Items, Item{Path: p, Size: int64(len(files[p])), ContentType: ContentObject, Status: ItemOK, List: "l1"})
+	}
+	if _, r := readManifest(t, mutated(t, m, nil), files).ProveList("l1"); r != "" {
+		t.Errorf("ProveList = %q", r)
+	}
+}
