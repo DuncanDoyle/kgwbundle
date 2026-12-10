@@ -499,7 +499,7 @@ func foundScope() Scope {
 		Found: []FoundInstall{
 			{Namespace: "kgateway-system", Deployment: "kgateway", UID: "d1", Generation: 2, ObservedGeneration: 2,
 				PodSelector: "app=kgateway", Detector: "kgateway", ControllerNames: []string{"kgateway.dev/kgateway"}, Selected: true,
-				Discovery: DiscoveryScope{Mode: "all"}, ScopeSource: ScopeFromPod,
+				Discovery: DiscoveryScope{Mode: "all"}, ScopeSource: ScopeFromPod, ScopePod: &PodRef{Name: "kgateway-1", UID: "p1"},
 				Pods: []FoundPod{{Name: "kgateway-1", UID: "p1", PodTemplateHash: "abc", Ready: true}}},
 			{Namespace: "other", Deployment: "kgateway", UID: "d2", Generation: 1, Discovery: DiscoveryScope{Mode: "unknown"},
 				ScopeSource: ScopeFromProvider, ScopeProvider: "downstream"},
@@ -527,6 +527,27 @@ func TestInstallDetection(t *testing.T) {
 		}, ReasonDetectionUnknown},
 		{"rejected", func(g map[string]any) { g["scope"].(map[string]any)["detection"].(map[string]any)["rejected"] = 1 }, ReasonRejected},
 		{"rejected missing", func(g map[string]any) { delete(g["scope"].(map[string]any)["detection"].(map[string]any), "rejected") }, ReasonDetectionUnknown},
+		{"incomplete without rejected", func(g map[string]any) {
+			d := g["scope"].(map[string]any)["detection"].(map[string]any)
+			d["status"], d["reason"] = "incomplete", "failed"
+			delete(d, "rejected")
+		}, ReasonDetectionIncomplete},
+		{"incomplete with negative rejected", func(g map[string]any) {
+			d := g["scope"].(map[string]any)["detection"].(map[string]any)
+			d["status"], d["reason"], d["rejected"] = "incomplete", "failed", -1
+		}, ReasonDetectionUnknown},
+		{"pod scope without scopePod", func(g map[string]any) {
+			delete(g["scope"].(map[string]any)["found"].([]any)[0].(map[string]any), "scopePod")
+		}, ReasonFoundUnknown},
+		{"scopePod without uid", func(g map[string]any) {
+			delete(g["scope"].(map[string]any)["found"].([]any)[0].(map[string]any)["scopePod"].(map[string]any), "uid")
+		}, ReasonFoundUnknown},
+		{"scopePod not among the Pods", func(g map[string]any) {
+			g["scope"].(map[string]any)["found"].([]any)[0].(map[string]any)["scopePod"].(map[string]any)["uid"] = "other"
+		}, ReasonFoundUnknown},
+		{"scopePod on a provider scope", func(g map[string]any) {
+			g["scope"].(map[string]any)["found"].([]any)[1].(map[string]any)["scopePod"] = map[string]any{"name": "x", "uid": "y"}
+		}, ""},
 		{"detection malformed", func(g map[string]any) { g["scope"].(map[string]any)["detection"] = "complete" }, ReasonDetectionUnknown},
 		{"detection missing", func(g map[string]any) { delete(g["scope"].(map[string]any), "detection") }, ReasonDetectionUnknown},
 		{"found cut", func(g map[string]any) { g["scope"].(map[string]any)["foundOmitted"] = 1 }, ReasonFoundUnknown},

@@ -225,7 +225,8 @@ type Detection struct {
 	// DetectionDenied or DetectionFailed. Empty when complete.
 	Reason string `json:"reason,omitempty"`
 	// Rejected counts candidates detection rejected though their reads
-	// succeeded. nil means the manifest has no count.
+	// succeeded. nil means the manifest has no count; a complete detection
+	// must have one, an incomplete one may not.
 	Rejected *int `json:"rejected,omitempty"`
 	// Observed runs from the loader's start to detection settling.
 	Observed Observed `json:"observed,omitzero"`
@@ -284,8 +285,17 @@ type FoundInstall struct {
 	ScopeSource string `json:"scopeSource"`
 	// ScopeProvider names the scope provider for ScopeFromProvider.
 	ScopeProvider string `json:"scopeProvider,omitempty"`
+	// ScopePod is the Pod the scope was read from, for ScopeFromPod; it
+	// names one of Pods. A pod-sourced install without it is invalid.
+	ScopePod *PodRef `json:"scopePod,omitempty"`
 	// Pods are the Pods the loader held for the Deployment.
 	Pods []FoundPod `json:"pods,omitempty"`
+}
+
+// PodRef names a Pod by name and UID.
+type PodRef struct {
+	Name string `json:"name"`
+	UID  string `json:"uid"`
 }
 
 // Sources of FoundInstall.ScopeSource.

@@ -477,12 +477,12 @@ func (b *Bundle) InstallDetection() (*Detection, []FoundInstall, Reason) {
 
 // valid checks a detection's status, reason, rejected count and window.
 func (d *Detection) valid() bool {
-	if d == nil || d.Rejected == nil || *d.Rejected < 0 || d.Observed != (Observed{}) && !d.Observed.valid() {
+	if d == nil || d.Rejected != nil && *d.Rejected < 0 || d.Observed != (Observed{}) && !d.Observed.valid() {
 		return false
 	}
 	switch d.Status {
 	case DetectionComplete:
-		return d.Reason == "" && d.Observed.valid()
+		return d.Reason == "" && d.Rejected != nil && d.Observed.valid()
 	case DetectionIncomplete:
 		return d.Reason == DetectionLoading || d.Reason == DetectionDenied || d.Reason == DetectionFailed
 	}
@@ -494,14 +494,17 @@ func (d *Detection) valid() bool {
 func invalidFound(f FoundInstall) bool { return !f.valid() }
 
 // valid checks that a found install names its Deployment and a known scope
-// source.
+// source, with the Pod of a pod-sourced scope among its Pods.
 func (f FoundInstall) valid() bool {
 	// A dropped generation must never read as a rolled-out Deployment.
 	if f.Namespace == "" || f.Deployment == "" || f.UID == "" || f.Generation < 1 {
 		return false
 	}
 	switch f.ScopeSource {
-	case ScopeFromPod, ScopeFromTemplate, ScopeAssumed:
+	case ScopeFromPod:
+		return f.ScopePod != nil && f.ScopePod.Name != "" && f.ScopePod.UID != "" &&
+			slices.ContainsFunc(f.Pods, func(p FoundPod) bool { return p.Name == f.ScopePod.Name && p.UID == f.ScopePod.UID })
+	case ScopeFromTemplate, ScopeAssumed:
 		return true
 	case ScopeFromProvider:
 		return f.ScopeProvider != ""
