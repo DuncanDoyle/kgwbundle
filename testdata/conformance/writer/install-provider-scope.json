@@ -671,9 +671,10 @@
       },
       "found": [
         {
+          "id": "acme-prov.acme",
           "namespace": "acme-prov",
           "deployment": "acme",
-          "uid": "6e127728-b7c5-42f2-a6d0-a623f028b681",
+          "uid": "7ce73f1c-fa4e-4704-9729-d32d2c5394dd",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "app=acme-prov",
@@ -716,16 +717,17 @@
           "pods": [
             {
               "name": "acme-0",
-              "uid": "946c959a-0e17-4a94-ae90-b866a30ef3d3",
+              "uid": "66402498-c125-4dc8-9ecc-647899bb48d8",
               "podTemplateHash": "aaa",
               "ready": true
             }
           ]
         },
         {
+          "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "7323bd75-0261-4b5c-842b-2df61be0cf92",
+          "uid": "2ccf1d6f-1cc9-4c23-8876-f29181af1ff0",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -741,12 +743,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-abcde",
-            "uid": "e6fc3505-ce69-44b4-8380-c3fd4046da91"
+            "uid": "5f6a530d-3018-4e15-8e71-3d63cdd1100a"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-abcde",
-              "uid": "e6fc3505-ce69-44b4-8380-c3fd4046da91",
+              "uid": "5f6a530d-3018-4e15-8e71-3d63cdd1100a",
               "ready": true
             }
           ]

@@ -667,9 +667,10 @@
       },
       "found": [
         {
+          "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "2eb6e13a-183c-44f6-9d41-6381036294a1",
+          "uid": "96d4729a-dd5f-49e6-8ddb-839d9e81853d",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -685,12 +686,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-abcde",
-            "uid": "8d37062f-b580-4605-b5f9-1a6d56af018f"
+            "uid": "7a2420eb-ad6e-4d17-a59d-e6d696a68919"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-abcde",
-              "uid": "8d37062f-b580-4605-b5f9-1a6d56af018f",
+              "uid": "7a2420eb-ad6e-4d17-a59d-e6d696a68919",
               "ready": true
             }
           ]

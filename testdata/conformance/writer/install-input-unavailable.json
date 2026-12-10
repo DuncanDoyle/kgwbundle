@@ -651,9 +651,10 @@
       },
       "found": [
         {
+          "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "f34baaa1-a22d-49bf-a0c1-5759d1c1c1c4",
+          "uid": "a6df23d5-edbf-4ca4-a655-7da30dd38352",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
