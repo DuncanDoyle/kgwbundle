@@ -41,6 +41,36 @@
 // Bundle.Committed stays the raw reconciliation, for coverage.
 // Bundle.Missing lists the inputs format 0 lacks.
 //
+// # Writer facts
+//
+// From module v0.3.0 the writer records facts a consumer needs before it
+// promotes an offline decision, each present only with its guarantee in
+// Manifest.Guarantees. A fact without its guarantee, or one that is cut,
+// malformed or not proven, is unknown, never "none"; a malformed field makes
+// only its own fact unknown, and the manifest stays readable.
+//
+//   - GuaranteeLists: Bundle.Lists and Bundle.List return the valid list
+//     outcomes with their committed usable members, Bundle.ProveList decides
+//     whether a list proves its population, EmptyListProvable which empty
+//     lists can, Record.Membership how an item relates to them, and
+//     Bundle.ReadWindow when an item was read.
+//   - GuaranteeInstallDetection: Bundle.InstallDetection checks the
+//     conditions without which no consumer may rule out a competing install.
+//   - GuaranteeLabelsMarked: LabelRewritten tells a rewritten label value,
+//     and Bundle.SelectorsWhole whether a discovery scope's selectors are
+//     recorded whole.
+//
+// # Numbers
+//
+// A bundle holds each object as a JSON round trip of client-go's decoding:
+// integers within int64 are exact, decimals are float64, and a decimal with
+// an integral value may come back as an integer. A live read through
+// client-go and the same round trip gives the same values, so offline
+// matches live. The decoders read numbers as the YAML and JSON packages do;
+// exact-number decoding would need the writer to keep the API server's raw
+// bytes. Offline analysis trusts a bundle written by a supported kgwctl and
+// not changed afterwards.
+//
 // Changes are additive within a major version, and readers ignore unknown
 // fields. A manifest without formatVersion is format 0 (kgwctl v0.1.x).
 package kgwbundle
