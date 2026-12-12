@@ -482,6 +482,7 @@
       "incomplete": [],
       "installs": [
         {
+          "uid": "recorded",
           "state": "unknown",
           "counts": {
             "error": 0,
@@ -630,7 +631,9 @@
         "evidence": "usable",
         "producer": {
           "kgwctl": "v0.1.0",
-          "snellius": "v0.10.0"
+          "snellius": "v0.10.0",
+          "module": "github.com/DuncanDoyle/kgwctl",
+          "registry": "stock"
         }
       }
     },
@@ -674,7 +677,7 @@
           "id": "acme-all.acme",
           "namespace": "acme-all",
           "deployment": "acme",
-          "uid": "0b430386-f4bf-488a-8811-49429e84bfae",
+          "uid": "0b60fcaf-772c-4df1-a13a-fbb94defc53c",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "app=acme-all",
@@ -692,12 +695,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "acme-0",
-            "uid": "c700d29b-5adb-4808-9ba3-b4567a6471ff"
+            "uid": "b487797d-94a5-40b9-a044-cb9d691f6ca5"
           },
           "pods": [
             {
               "name": "acme-0",
-              "uid": "c700d29b-5adb-4808-9ba3-b4567a6471ff",
+              "uid": "b487797d-94a5-40b9-a044-cb9d691f6ca5",
               "podTemplateHash": "abc12",
               "ready": true
             }
@@ -707,7 +710,7 @@
           "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "27870671-5c45-42ce-a5ad-70aa8fc537b6",
+          "uid": "ea97c85e-76d1-497c-9bb0-b84c2631eebb",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -723,12 +726,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-abcde",
-            "uid": "de2cfe23-d52c-48b9-a990-23a426d22124"
+            "uid": "35f920a4-9f5f-4455-84a1-58941b8f1110"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-abcde",
-              "uid": "de2cfe23-d52c-48b9-a990-23a426d22124",
+              "uid": "35f920a4-9f5f-4455-84a1-58941b8f1110",
               "ready": true
             }
           ]

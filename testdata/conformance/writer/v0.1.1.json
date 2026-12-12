@@ -369,6 +369,7 @@
       "incomplete": [],
       "installs": [
         {
+          "uid": "unknown",
           "state": "unknown",
           "counts": {
             "error": 0,

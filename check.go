@@ -37,6 +37,9 @@ type CheckReport struct {
 type CheckInstall struct {
 	// ID, Namespace and Name identify the install; empty when not written.
 	ID, Namespace, Name string
+	// UID is the UID of the controller Deployment the live check resolved
+	// for the install, or Unknown when the report does not record it usably.
+	UID string
 	// State is the install's roll-up state, as written.
 	State string
 	// Counts are the stored counts, equal to the findings' severities.
@@ -152,6 +155,8 @@ func DecodeCheck(b *Bundle) (CheckReport, Evidence, Reason) {
 				ID        string `json:"id"`
 				Namespace string `json:"namespace"`
 				Name      string `json:"name"`
+				// UID is unchecked by the shape; factOf reads it.
+				UID json.RawMessage `json:"uid"`
 			} `json:"install"`
 			State  string `json:"state"`
 			Counts *struct {
@@ -179,6 +184,10 @@ func DecodeCheck(b *Bundle) (CheckReport, Evidence, Reason) {
 		// The entries decide; stored counts must match them exactly.
 		var seen FindingCounts
 		ci := CheckInstall{ID: in.Install.ID, Namespace: in.Install.Namespace, Name: in.Install.Name, State: in.State}
+		ci.UID = factOf(in.Install.UID)
+		if ambiguous[fmt.Sprintf("item.installs[%d].install", i)] {
+			ci.UID = Unknown
+		}
 		for j, f := range in.Findings {
 			switch f.Severity {
 			case SeverityError:

@@ -73,7 +73,7 @@ func TestDecodeCheckProducer(t *testing.T) {
 		name, body string
 		want       *Producer
 	}{
-		{"producer", with, &Producer{Kgwctl: "v0.2.0", Snellius: "v0.9.0"}},
+		{"producer", with, &Producer{Kgwctl: "v0.2.0", Snellius: "v0.9.0", Module: Unknown, Registry: Unknown}},
 		{"no producer", without, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

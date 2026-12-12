@@ -482,6 +482,7 @@
       "incomplete": [],
       "installs": [
         {
+          "uid": "recorded",
           "state": "warning",
           "counts": {
             "error": 0,
@@ -630,7 +631,9 @@
         "evidence": "usable",
         "producer": {
           "kgwctl": "v0.1.0",
-          "snellius": "v0.10.0"
+          "snellius": "v0.10.0",
+          "module": "github.com/DuncanDoyle/kgwctl",
+          "registry": "stock"
         }
       }
     },
@@ -670,7 +673,7 @@
           "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "b1fcdf5e-592e-4792-8046-3cf4c8e75218",
+          "uid": "e88e89e3-3a38-4629-8fd9-e208a9c2f8f5",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -686,12 +689,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-abcde",
-            "uid": "d42ebb71-b5c5-4529-b276-7573a7b36451"
+            "uid": "0883e1f9-cfa3-4fdd-8c70-5de53aa3d562"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-abcde",
-              "uid": "d42ebb71-b5c5-4529-b276-7573a7b36451",
+              "uid": "0883e1f9-cfa3-4fdd-8c70-5de53aa3d562",
               "ready": true
             }
           ]
@@ -700,7 +703,7 @@
           "id": "kgw-dup.kgateway",
           "namespace": "kgw-dup",
           "deployment": "kgateway",
-          "uid": "2e18d0ad-98f9-47a7-b264-a46d7a70a279",
+          "uid": "86343efa-864c-44e1-a2b7-73da709e591e",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "app=kgw-dup",
@@ -735,12 +738,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-0",
-            "uid": "48a752fe-5ee9-47e7-ab4e-eb30896475e7"
+            "uid": "f648caaf-40e7-40b8-a4b8-7e341803b279"
           },
           "pods": [
             {
               "name": "kgateway-0",
-              "uid": "48a752fe-5ee9-47e7-ab4e-eb30896475e7",
+              "uid": "f648caaf-40e7-40b8-a4b8-7e341803b279",
               "podTemplateHash": "abc12",
               "ready": true
             }

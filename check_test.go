@@ -65,6 +65,125 @@ func TestDecodeCheckFixtures(t *testing.T) {
 			if fs, _, reason := DecodeCheckFindings(b); reason != "" || len(fs) != 0 {
 				t.Errorf("findings = %+v, %q", fs, reason)
 			}
+			// Only the current writer records the producing build and the install UID.
+			wantModule, wantRegistry, wantUID := Unknown, Unknown, Unknown
+			if tc.name == "clean" {
+				wantModule, wantRegistry, wantUID = "github.com/DuncanDoyle/kgwctl", RegistryStock, controllerUID(t, b, "install/kgateway-system/kgateway.yaml")
+			}
+			if p := r.Producer; p != nil && (p.Module != wantModule || p.Registry != wantRegistry) {
+				t.Errorf("producer = %+v, want module %q, registry %q", p, wantModule, wantRegistry)
+			}
+			if len(r.Installs) == 1 && r.Installs[0].UID != wantUID {
+				t.Errorf("install uid = %q, want %q", r.Installs[0].UID, wantUID)
+			}
+		})
+	}
+}
+
+// controllerUID is the metadata.uid of the archived controller copy at path.
+func controllerUID(t *testing.T, b *Bundle, path string) string {
+	t.Helper()
+	var obj struct {
+		Metadata struct {
+			UID string `json:"uid"`
+		} `json:"metadata"`
+	}
+	if _, reason := DecodeEvidence(b, path, ContentObject, &obj); reason != "" || obj.Metadata.UID == "" {
+		t.Fatalf("%s: uid %q, %q", path, obj.Metadata.UID, reason)
+	}
+	return obj.Metadata.UID
+}
+
+// TestDecodeCheckProducerFacts reads the producing module and registry
+// leniently: a missing or malformed value is Unknown, and the report stays
+// usable with its findings and counts.
+func TestDecodeCheckProducerFacts(t *testing.T) {
+	report := func(producer string) string {
+		return `{"schemaVersion":"kgwctl.kgateway.dev/v1alpha2","kind":"Check","item":{"generatedAt":"2026-01-02T03:04:05Z",` +
+			`"installs":[{"install":{"id":"ns.kgw","namespace":"ns","name":"kgw"},"state":"degraded","counts":` + oneWarning +
+			`,"findings":[` + warning("") + `]}],"producer":{"kgwctl":"v0.3.0","snellius":"v0.10.0"` + producer + `}}}`
+	}
+	const kgwctl = "github.com/DuncanDoyle/kgwctl"
+	for _, tc := range []struct {
+		name, producer          string
+		wantModule, wantRegKind string
+	}{
+		{"stock", `,"module":"` + kgwctl + `","registry":"stock"`, kgwctl, RegistryStock},
+		{"custom", `,"module":"example.test/vendorctl","registry":"custom"`, "example.test/vendorctl", RegistryCustom},
+		{"missing", ``, Unknown, Unknown},
+		{"module a number", `,"module":5,"registry":"stock"`, Unknown, RegistryStock},
+		{"module empty", `,"module":"","registry":"stock"`, Unknown, RegistryStock},
+		{"module null", `,"module":null,"registry":"stock"`, Unknown, RegistryStock},
+		{"module redacted", `,"module":"[redacted]","registry":"stock"`, Unknown, RegistryStock},
+		{"registry unknown value", `,"module":"` + kgwctl + `","registry":"vendor"`, kgwctl, Unknown},
+		{"registry in upper case", `,"module":"` + kgwctl + `","registry":"STOCK"`, kgwctl, Unknown},
+		{"registry an object", `,"module":"` + kgwctl + `","registry":{}`, kgwctl, Unknown},
+		{"registry in two cases", `,"module":"` + kgwctl + `","registry":"stock","Registry":"stock"`, Unknown, Unknown},
+		{"module repeated", `,"module":"` + kgwctl + `","module":"` + kgwctl + `","registry":"stock"`, Unknown, Unknown},
+		{"field names in another case", `,"Module":"` + kgwctl + `","REGISTRY":"stock"`, kgwctl, RegistryStock},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := checkBundle(t, 1, report(tc.producer))
+			r, ev, reason := DecodeCheck(b)
+			if reason != "" || !ev.Usable {
+				t.Fatalf("DecodeCheck: %+v, %q", ev, reason)
+			}
+			want := &Producer{Kgwctl: "v0.3.0", Snellius: "v0.10.0", Module: tc.wantModule, Registry: tc.wantRegKind}
+			if !reflect.DeepEqual(r.Producer, want) {
+				t.Errorf("DecodeCheck producer = %+v, want %+v", r.Producer, want)
+			}
+			if p, _, reason := DecodeCheckProducer(b); reason != "" || !reflect.DeepEqual(p, want) {
+				t.Errorf("DecodeCheckProducer = %+v, %q; want %+v", p, reason, want)
+			}
+			if fs, _, _ := DecodeCheckFindings(b); len(fs) != 1 || r.Installs[0].Counts != (FindingCounts{Warning: 1}) {
+				t.Errorf("findings %+v, install %+v; want the warning kept", fs, r.Installs[0])
+			}
+		})
+	}
+}
+
+// TestDecodeCheckInstallUID reads each install's controller UID leniently:
+// a missing or malformed value is Unknown, and the install keeps its
+// findings and counts.
+func TestDecodeCheckInstallUID(t *testing.T) {
+	report := func(uid string) string {
+		return `{"schemaVersion":"kgwctl.kgateway.dev/v1alpha2","kind":"Check","item":{"generatedAt":"2026-01-02T03:04:05Z",` +
+			`"installs":[{"install":{"id":"ns.kgw","namespace":"ns","name":"kgw"` + uid + `},"state":"degraded","counts":` + oneWarning +
+			`,"findings":[` + warning("") + `]}]}}`
+	}
+	const uid = "0b5c1a4e-2f1d-4c33-9a8e-1f2d3c4b5a69"
+	for _, tc := range []struct {
+		name, uid, format string
+		want              string
+	}{
+		{"recorded", `,"uid":"` + uid + `"`, "", uid},
+		{"in another case", `,"UID":"` + uid + `"`, "", uid},
+		{"missing", ``, "", Unknown},
+		{"empty", `,"uid":""`, "", Unknown},
+		{"null", `,"uid":null`, "", Unknown},
+		{"a number", `,"uid":5`, "", Unknown},
+		{"a list", `,"uid":["` + uid + `"]`, "", Unknown},
+		{"redacted", `,"uid":"[redacted]"`, "", Unknown},
+		{"in two cases", `,"uid":"` + uid + `","Uid":"` + uid + `"`, "", Unknown},
+		{"repeated", `,"uid":"` + uid + `","uid":"` + uid + `"`, "", Unknown},
+		{"format 0", ``, "v1alpha1", Unknown},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			format, body := 1, report(tc.uid)
+			if tc.format != "" {
+				format, body = 0, checkReport(tc.format, oneWarning, warning(""))
+			}
+			r, ev, reason := DecodeCheck(checkBundle(t, format, body))
+			if reason != "" || !ev.Usable || len(r.Installs) != 1 {
+				t.Fatalf("DecodeCheck: %+v, %+v, %q", r, ev, reason)
+			}
+			in := r.Installs[0]
+			if in.UID != tc.want {
+				t.Errorf("uid = %q, want %q", in.UID, tc.want)
+			}
+			if in.Counts != (FindingCounts{Warning: 1}) || in.State != "degraded" || len(in.Findings) != 1 || in.ID != "ns.kgw" {
+				t.Errorf("install = %+v, want its warning kept", in)
+			}
 		})
 	}
 }
@@ -187,7 +306,8 @@ func TestDecodeCheckInvalid(t *testing.T) {
 	}
 }
 
-// TestCheckReportShape flattens the shape with compare as its only lenient field.
+// TestCheckReportShape flattens the shape; compare, the producer module and
+// registry and the install uid are its only lenient fields.
 func TestCheckReportShape(t *testing.T) {
 	s := CheckReportShape()
 	for path, want := range map[string]string{
@@ -196,13 +316,20 @@ func TestCheckReportShape(t *testing.T) {
 		".installs[].findings[].compare":   "lenient",
 		".installs[].counts.warning":       "integer",
 		".observation.observed[].evidence": "any object",
+		".producer.module":                 "lenient",
+		".producer.registry":               "lenient",
+		".installs[].install.uid":          "lenient",
 	} {
 		if s[path] != want {
 			t.Errorf("%q = %q, want %q", path, s[path], want)
 		}
 	}
 	for path, kind := range s {
-		if kind == "lenient" && path != ".installs[].findings[].compare" {
+		switch path {
+		case ".installs[].findings[].compare", ".producer.module", ".producer.registry", ".installs[].install.uid":
+			continue
+		}
+		if kind == "lenient" {
 			t.Errorf("%q is lenient", path)
 		}
 	}

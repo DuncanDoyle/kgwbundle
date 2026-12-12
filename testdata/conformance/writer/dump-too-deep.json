@@ -476,6 +476,7 @@
       "incomplete": [],
       "installs": [
         {
+          "uid": "recorded",
           "state": "unknown",
           "counts": {
             "error": 0,
@@ -624,7 +625,9 @@
         "evidence": "usable",
         "producer": {
           "kgwctl": "v0.1.0",
-          "snellius": "v0.10.0"
+          "snellius": "v0.10.0",
+          "module": "github.com/DuncanDoyle/kgwctl",
+          "registry": "stock"
         }
       }
     },
@@ -664,7 +667,7 @@
           "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "d102b7c2-39a4-44f0-a4b7-30872ba94bfc",
+          "uid": "b4deac0d-c0d2-424d-a942-0797c70a0aa0",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -680,12 +683,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-abcde",
-            "uid": "ca4e2e55-9072-46c8-aba3-066523f618d9"
+            "uid": "b851192e-2294-4739-a9ea-a25f244b4fdf"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-abcde",
-              "uid": "ca4e2e55-9072-46c8-aba3-066523f618d9",
+              "uid": "b851192e-2294-4739-a9ea-a25f244b4fdf",
               "ready": true
             }
           ]

@@ -229,6 +229,8 @@ type checkJSON struct {
 	// Incomplete are the report's inputs that were not ok, as written.
 	Incomplete []json.RawMessage `json:"incomplete"`
 	Installs   []struct {
+		// UID is "recorded" when DecodeCheck reads the install UID, else Unknown.
+		UID    string `json:"uid"`
 		State  string `json:"state"`
 		Counts struct {
 			Error   int `json:"error"`
@@ -253,6 +255,15 @@ func recordedCheck(t *testing.T, b *Bundle) *checkJSON {
 	}
 	if env.Item.Incomplete == nil {
 		env.Item.Incomplete = []json.RawMessage{}
+	}
+	// UIDs differ per run, so the summary records only whether one was read.
+	if r, _, reason := DecodeCheck(b); reason == "" && len(r.Installs) == len(env.Item.Installs) {
+		for i, in := range r.Installs {
+			env.Item.Installs[i].UID = Unknown
+			if in.UID != Unknown {
+				env.Item.Installs[i].UID = "recorded"
+			}
+		}
 	}
 	return &env.Item
 }

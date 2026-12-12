@@ -81,7 +81,8 @@ var checkShape = func() *shape {
 		field("error", shString), field("detail", shString),
 		nullable("hold", obj(field("until", shTime), field("count", shInt), field("reason", shString))))
 	install := obj(
-		field("install", obj(field("id", shString), field("namespace", shString), field("name", shString), field("version", shString))),
+		field("install", obj(field("id", shString), field("namespace", shString), field("name", shString), field("version", shString),
+			field("uid", shLenient))),
 		field("state", shString),
 		field("counts", obj(field("error", shInt), field("warning", shInt), field("info", shInt))),
 		field("findings", list(finding)),
@@ -99,7 +100,7 @@ var checkShape = func() *shape {
 		field("incomplete", list(obj(field("input", shString), field("state", shString), field("reason", shString)))),
 		nullable("observation", obj(field("startedAt", shTime), field("endedAt", shTime), field("stopReason", shString),
 			field("observed", list(observed)))),
-		nullable("producer", obj(field("kgwctl", shString), field("snellius", shString))),
+		nullable("producer", producerShape),
 	)
 }()
 
@@ -292,3 +293,8 @@ func tokenKind(tok json.Token) string {
 	}
 	return "an unknown token"
 }
+
+// producerShape is the JSON of the check report's producer; module and
+// registry are read leniently by wireProducer.
+var producerShape = obj(field("kgwctl", shString), field("snellius", shString),
+	field("module", shLenient), field("registry", shLenient))

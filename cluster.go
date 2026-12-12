@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Paths of the JSON items whose content this module types. All three are
@@ -80,14 +81,36 @@ var ErrInvalidPayload = errors.New("payload does not have the required shape")
 // required shape; Evidence.Err wraps ErrInvalidPayload.
 const ReasonInvalidPayload Reason = "payload does not have the required shape"
 
-// Producer names the tool versions that wrote the recorded check report.
+// Producer names the tool versions and the build that wrote the recorded
+// check report.
 type Producer struct {
 	// Kgwctl is the kgwctl version.
 	Kgwctl string `json:"kgwctl"`
 	// Snellius is the Snellius module version kgwctl is built with, or
 	// "unknown".
 	Snellius string `json:"snellius"`
+	// Module is the main module path of the binary that wrote the report.
+	// A reader sets it to Unknown when the report has none, as reports from
+	// before this field do, or it is not usable (see Unknown).
+	Module string `json:"module"`
+	// Registry is RegistryStock or RegistryCustom. A reader sets it to
+	// Unknown when the report has none or any other value.
+	Registry string `json:"registry"`
 }
+
+// Values of the producing build and of a recorded install's controller UID.
+const (
+	// RegistryStock means the build that wrote the report used the default
+	// registry.
+	RegistryStock = "stock"
+	// RegistryCustom means the build passed its own registry.
+	RegistryCustom = "custom"
+	// Unknown is a Producer Module or Registry, or a CheckInstall UID, that
+	// the report does not record usably: missing, not a string, empty,
+	// redacted, written twice, or for Registry any value but the two above.
+	// The report stays usable; only that fact is unknown.
+	Unknown = "unknown"
+)
 
 // checkKind is the envelope kind of the check report.
 const checkKind = "Check"
@@ -167,13 +190,14 @@ func DecodeCRDs(b *Bundle) (CRDs, Evidence, Reason) {
 // through DecodeEvidence. The report must be a Check envelope whose item has
 // an installs list (empty is fine), and a producer must name both versions. A
 // usable report without a producer, as kgwctl v0.1.x writes, returns nil and
-// an empty Reason.
+// an empty Reason. Module and Registry are read leniently: a missing or
+// malformed value is Unknown and never makes the report invalid.
 func DecodeCheckProducer(b *Bundle) (*Producer, Evidence, Reason) {
 	var env struct {
 		Kind string `json:"kind"`
 		Item *struct {
 			Installs []json.RawMessage `json:"installs"`
-			Producer *Producer         `json:"producer"`
+			Producer *wireProducer     `json:"producer"`
 		} `json:"item"`
 	}
 	ev, reason := DecodeEvidence(b, CheckPath, ContentJSON, &env)
@@ -183,10 +207,57 @@ func DecodeCheckProducer(b *Bundle) (*Producer, Evidence, Reason) {
 	switch p := env.Item; {
 	case env.Kind != checkKind || p == nil || p.Installs == nil:
 		ev, reason = invalid(ev, "kind %q, want a %s envelope with an item and its installs", env.Kind, checkKind)
-	case p.Producer != nil && (p.Producer.Kgwctl == "" || p.Producer.Snellius == ""):
+	case p.Producer != nil && (p.Producer.p.Kgwctl == "" || p.Producer.p.Snellius == ""):
 		ev, reason = invalid(ev, "producer lacks kgwctl or snellius")
+	case p.Producer == nil:
+		return nil, ev, ""
 	default:
-		return p.Producer, ev, ""
+		return &p.Producer.p, ev, ""
 	}
 	return nil, ev, reason
+}
+
+// wireProducer decodes a Producer: the versions as strings, as before, and
+// Module and Registry leniently, so neither can make the report invalid.
+type wireProducer struct{ p Producer }
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (w *wireProducer) UnmarshalJSON(data []byte) error {
+	var v struct {
+		Kgwctl   string `json:"kgwctl"`
+		Snellius string `json:"snellius"`
+	}
+	if err := json.Unmarshal(data, &v); err != nil {
+		return err
+	}
+	w.p = Producer{Kgwctl: v.Kgwctl, Snellius: v.Snellius, Module: Unknown, Registry: Unknown}
+	// A module or registry written twice, in any case, leaves both unknown.
+	if ambiguous, err := validateShape(data, producerShape); err != nil || ambiguous["item"] {
+		return nil
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(data, &fields) != nil {
+		return nil
+	}
+	for name, raw := range fields {
+		switch jsonFoldKey(name) {
+		case "module":
+			w.p.Module = factOf(raw)
+		case "registry":
+			if r := factOf(raw); r == RegistryStock || r == RegistryCustom {
+				w.p.Registry = r
+			}
+		}
+	}
+	return nil
+}
+
+// factOf reads a producer fact or an install UID: a non-empty string that
+// redaction did not rewrite, else Unknown.
+func factOf(raw json.RawMessage) string {
+	var s string
+	if raw == nil || json.Unmarshal(raw, &s) != nil || s == "" || strings.Contains(s, RedactionMarker) {
+		return Unknown
+	}
+	return s
 }

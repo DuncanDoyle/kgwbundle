@@ -394,6 +394,7 @@
       "incomplete": [],
       "installs": [
         {
+          "uid": "recorded",
           "state": "unknown",
           "counts": {
             "error": 0,
@@ -542,7 +543,9 @@
         "evidence": "usable",
         "producer": {
           "kgwctl": "v0.1.0",
-          "snellius": "v0.10.0"
+          "snellius": "v0.10.0",
+          "module": "github.com/DuncanDoyle/kgwctl",
+          "registry": "stock"
         }
       }
     },
@@ -600,7 +603,7 @@
           "id": "kgw-a.kgateway",
           "namespace": "kgw-a",
           "deployment": "kgateway",
-          "uid": "ce71c036-0742-46ef-81cc-52b91b0e71c1",
+          "uid": "cb80b7ef-cb03-43f6-b80a-0dbf1986feeb",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -634,12 +637,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-0",
-            "uid": "76362fdd-b27c-48a8-93ae-83690b11b149"
+            "uid": "2e091601-27b7-4270-b72a-cec0519be2c5"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-0",
-              "uid": "76362fdd-b27c-48a8-93ae-83690b11b149",
+              "uid": "2e091601-27b7-4270-b72a-cec0519be2c5",
               "ready": true
             }
           ]
@@ -648,7 +651,7 @@
           "id": "kgw-b.kgateway",
           "namespace": "kgw-b",
           "deployment": "kgateway",
-          "uid": "1f992c41-e60f-41b0-94dc-d558b9b24299",
+          "uid": "9c92ce9e-d78b-4d73-ad45-3294f0ff142d",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -681,12 +684,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-0",
-            "uid": "6a1dcc54-d7a5-49a9-92cb-f02e5827cd79"
+            "uid": "68958605-342d-49a6-b087-2a4f1c7deecf"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-0",
-              "uid": "6a1dcc54-d7a5-49a9-92cb-f02e5827cd79",
+              "uid": "68958605-342d-49a6-b087-2a4f1c7deecf",
               "ready": true
             }
           ]

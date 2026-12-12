@@ -482,6 +482,7 @@
       "incomplete": [],
       "installs": [
         {
+          "uid": "recorded",
           "state": "unknown",
           "counts": {
             "error": 0,
@@ -630,7 +631,9 @@
         "evidence": "usable",
         "producer": {
           "kgwctl": "v0.1.0",
-          "snellius": "v0.10.0"
+          "snellius": "v0.10.0",
+          "module": "github.com/DuncanDoyle/kgwctl",
+          "registry": "stock"
         }
       }
     },
@@ -674,7 +677,7 @@
           "id": "acme-prov.acme",
           "namespace": "acme-prov",
           "deployment": "acme",
-          "uid": "a6d236fd-f261-467b-b422-0351f5491911",
+          "uid": "656e27fc-df17-436b-a00b-0d43e1d49f80",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "app=acme-prov",
@@ -717,7 +720,7 @@
           "pods": [
             {
               "name": "acme-0",
-              "uid": "aaad9970-b522-4594-b8fc-d02811ac954d",
+              "uid": "7ec45715-72c6-432a-915c-14f868c7460a",
               "podTemplateHash": "aaa",
               "ready": true
             }
@@ -727,7 +730,7 @@
           "id": "kgateway-system.kgateway",
           "namespace": "kgateway-system",
           "deployment": "kgateway",
-          "uid": "ebef283d-03e3-4fde-82ee-fc9cfc7e3c42",
+          "uid": "4b0c0c7d-fd2e-4627-99b8-c025ad90abff",
           "generation": 1,
           "observedGeneration": 1,
           "podSelector": "kgateway=kgateway",
@@ -743,12 +746,12 @@
           "scopeSource": "pod",
           "scopePod": {
             "name": "kgateway-7d9f8b6c5-abcde",
-            "uid": "5eaac8db-37f2-402b-9c29-1d007ae40d82"
+            "uid": "95011ae9-7bf1-438f-8d21-22391b50d4b2"
           },
           "pods": [
             {
               "name": "kgateway-7d9f8b6c5-abcde",
-              "uid": "5eaac8db-37f2-402b-9c29-1d007ae40d82",
+              "uid": "95011ae9-7bf1-438f-8d21-22391b50d4b2",
               "ready": true
             }
           ]
