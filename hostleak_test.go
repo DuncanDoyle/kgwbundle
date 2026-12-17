@@ -17,7 +17,7 @@ import (
 var homeLAN = regexp.MustCompile(`\b192\.168\.\d{1,3}\.\d{1,3}\b`)
 
 // TestTestdataHasNoHostDetails: no file under testdata holds a home-network
-// address, or the address or name of the machine running the test. Archives
+// address, or the address, name or home directory of the machine running the test. Archives
 // are searched decompressed; damaged ones as far as they decompress.
 func TestTestdataHasNoHostDetails(t *testing.T) {
 	needles := hostNeedles(t)
@@ -34,7 +34,7 @@ func TestTestdataHasNoHostDetails(t *testing.T) {
 		}
 		for _, n := range needles {
 			if bytes.Contains(data, []byte(n)) {
-				t.Errorf("%s holds this machine's network address or hostname", path)
+				t.Errorf("%s holds this machine's network address, hostname or home directory", path)
 			}
 		}
 		return nil
@@ -47,8 +47,8 @@ func TestTestdataHasNoHostDetails(t *testing.T) {
 	}
 }
 
-// hostNeedles returns this machine's non-loopback IPv4 addresses and its
-// hostname (when it is specific enough to search for).
+// hostNeedles returns this machine's non-loopback IPv4 addresses, hostname
+// and home directory (each when specific enough to search for).
 func hostNeedles(t *testing.T) []string {
 	t.Helper()
 	var out []string
@@ -62,6 +62,9 @@ func hostNeedles(t *testing.T) []string {
 		}
 	}
 	if h, err := os.Hostname(); err == nil && len(h) >= 6 && h != "localhost" {
+		out = append(out, h)
+	}
+	if h, err := os.UserHomeDir(); err == nil && len(h) >= 6 {
 		out = append(out, h)
 	}
 	return out

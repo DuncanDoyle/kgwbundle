@@ -58,4 +58,4 @@ The summaries are reviewed in the diff, not just regenerated.
 
 `v0.1.1.tar.gz` is kept as it is. It was written once by a test at the kgwctl `v0.1.1` tag that ran `kgwctl bundle` against envtest with the same fakes and an active listener in the config dump. `v0.2.x.tar.gz` is kept too: it is the `clean` archive as the module `v0.2.x` writer wrote it, except that the test host's network address is replaced by a documentation address of the same length (`203.0.113.100`, RFC 5737), so member sizes still match the manifest.
 
-Writer fixtures advertise the API server at `192.0.2.1` (RFC 5737). `TestTestdataHasNoHostDetails` fails when any file here holds a 192.168.0.0/16 address or the test machine's own address or hostname.
+Writer fixtures advertise the API server at `192.0.2.1` (RFC 5737). `TestTestdataHasNoHostDetails` fails when any file here holds a home-network (`192.168.x.x`) address or the test machine's own address or hostname.
