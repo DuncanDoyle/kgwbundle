@@ -45,8 +45,10 @@ The summaries are reviewed in the diff, not just regenerated.
    ```sh
    KGWBUNDLE_CONFORMANCE_DIR=<this module>/testdata/conformance/writer \
    KUBEBUILDER_ASSETS=<envtest assets> \
-     go test ./internal/app -run 'TestConformanceFixtures|TestBundleCheckRecordsCompare' -count=1
+     go test ./internal/app/bundlecmd -run 'TestConformanceFixtures|TestBundleCheckRecordsCompare' -count=1 -v
    ```
+
+   Check that both tests ran (`--- PASS` for each): `go test` also succeeds when `-run` selects nothing. Before kgwctl v0.3.0 the package is `./internal/app`.
 
 2. Rewrite the summaries and the hostile, payload and reader archives in this module:
 
