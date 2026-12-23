@@ -45,8 +45,10 @@ The summaries are reviewed in the diff, not just regenerated.
    ```sh
    KGWBUNDLE_CONFORMANCE_DIR=<this module>/testdata/conformance/writer \
    KUBEBUILDER_ASSETS=<envtest assets> \
-     go test ./internal/app -run 'TestConformanceFixtures|TestBundleCheckRecordsCompare' -count=1
+     go test ./internal/app/bundlecmd -run 'TestConformanceFixtures|TestBundleCheckRecordsCompare' -count=1 -v
    ```
+
+   Check that both tests ran (`--- PASS` for each): `go test` also succeeds when `-run` selects nothing. Before kgwctl v0.3.0 the package is `./internal/app`.
 
 2. Rewrite the summaries and the hostile, payload and reader archives in this module:
 
@@ -56,4 +58,6 @@ The summaries are reviewed in the diff, not just regenerated.
 
 3. Review the diff of every `.json` file.
 
-`v0.1.1.tar.gz` is kept as it is. It was written once by a test at the kgwctl `v0.1.1` tag that ran `kgwctl bundle` against envtest with the same fakes and an active listener in the config dump. `v0.2.x.tar.gz` is kept too: it is the `clean` archive as the module `v0.2.x` writer wrote it.
+`v0.1.1.tar.gz` is kept as it is. It was written once by a test at the kgwctl `v0.1.1` tag that ran `kgwctl bundle` against envtest with the same fakes and an active listener in the config dump. `v0.2.x.tar.gz` is kept too: it is the `clean` archive as the module `v0.2.x` writer wrote it, except that the test host's network address is replaced by a documentation address of the same length (`203.0.113.100`, RFC 5737), so member sizes still match the manifest.
+
+Writer fixtures advertise the API server at `192.0.2.1` (RFC 5737). `TestTestdataHasNoHostDetails` fails when any file here holds a home-network (`192.168.x.x`) address or the test machine's own address or hostname.
